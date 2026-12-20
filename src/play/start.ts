@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { createPlayer } from '../game/playerFactory'
 import { gameReducer, type GameAction } from '../game/reducer'
 import { createFullGameState, type GameState } from '../game/types'
-import { combineInputAdapters, createKeyboardAdapter, createTouchControlsAdapter, isTouchDevice, type InputAdapter, type InputEvent } from '../input'
+import { combineInputAdapters, createGamepadAdapter, createKeyboardAdapter, createTouchControlsAdapter, isTouchDevice, type GamepadStatus, type InputAdapter, type InputEvent } from '../input'
 import { getAIConfig } from '../ai/difficulty'
 import { getPersona } from '../ai/personas'
 import { Recorder } from '../recording/recorder'
@@ -18,6 +18,7 @@ import { createViewState } from './viewState'
 import { createPlayUI, type SessionOptions } from './ui'
 import { connectAutoUpdate } from './update'
 import { createGameRenderer, type GameRenderer } from '../render/gameRenderer'
+import { createRenderScheduler, type RenderScheduler } from './renderScheduler'
 
 interface PlayStartObjects extends PlaySceneObjects {
   arena: ArenaAnimation
@@ -40,9 +41,11 @@ export async function startGame(): Promise<() => void> {
   let prediction = true
   let soundEnabled = true
   let audio: AudioContext | null = null
-  let animation = 0
   let recordingBusy = false
-  let lastIdleRender = 0
+  let lastHudRender = 0
+  let lastArenaRender = Number.NEGATIVE_INFINITY
+  let renderCount = 0
+  let scheduler: RenderScheduler
   const updates = connectAutoUpdate(() => !active && !recorder.isRecording() && !recordingBusy)
   // 打击感：命中重杀 / 丢分时抖一下画布（transform 只动 canvas，录像取样不受影响）。
   let shakePower = 0
@@ -50,6 +53,7 @@ export async function startGame(): Promise<() => void> {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   // 粗指针 / 有触点 = 同时提供触屏层；键盘始终挂载，触屏笔记本 / 外接键盘的 WASD 不能因此失效。
   const touchDevice = isTouchDevice()
+  const gamepad = createGamepadAdapter(0)
   const ui = createPlayUI({
     start: startSession,
     pause: () => dispatch({ type: 'PAUSE', playerIndex: 0 }),
@@ -61,11 +65,14 @@ export async function startGame(): Promise<() => void> {
       input.disconnect()
       ui.showMenu()
       updates.apply()
+      scheduler.stopContinuous()
+      scheduler.request()
     },
     record: () => { void toggleRecording() },
     sound: enabled => { soundEnabled = enabled; if (enabled) unlockAudio() },
     prediction: enabled => { prediction = enabled },
-  }, { touch: touchDevice })
+  }, { touch: touchDevice, gamepad: true })
+  const disconnectGamepadStatus = gamepad.onStatus((status: GamepadStatus) => ui.setGamepadStatus(status))
   const getSide = () => state.players[0]?.side ?? 0
   const input: InputAdapter = combineInputAdapters([
     // 等待发球时击球盘要按下-拖动选发球种类-松手才发出，所以把当前阶段告诉适配层（见 isAwaitingServe）。
@@ -75,16 +82,23 @@ export async function startGame(): Promise<() => void> {
       isAwaitingServe: () => state.phase === 'idle',
     })] : []),
     createKeyboardAdapter(0, undefined, getSide),
+    gamepad,
   ])
   const disconnectHotkeys = connectPlayHotkeys(() => { if (active) void toggleRecording() })
 
   function dispatch(action: GameAction): void {
-    const wasPaused = state.phase === 'paused'
     state = gameReducer(state, action)
-    if (!wasPaused && state.phase === 'paused') input.disconnect()
-    if (wasPaused && state.phase !== 'paused' && active) input.connect(handleInput)
     ui.update(state, objects.opportunity)
-    if (wasPaused && state.phase !== 'paused' && active) objects.renderer.domElement.focus({ preventScroll: true })
+    const canSimulate = active && state.phase !== 'paused' && state.phase !== 'set_end' && state.phase !== 'match_end'
+    if (canSimulate) {
+      input.connect(handleInput)
+      scheduler.startContinuous()
+      objects.renderer.domElement.focus({ preventScroll: true })
+    } else {
+      input.disconnect()
+      scheduler.stopContinuous()
+    }
+    scheduler.request()
   }
 
   function handleInput(event: InputEvent): void {
@@ -117,6 +131,8 @@ export async function startGame(): Promise<() => void> {
     ui.update(state, objects.opportunity)
     objects.renderer.domElement.focus({ preventScroll: true })
     unlockAudio()
+    scheduler.startContinuous()
+    scheduler.request()
   }
 
   function unlockAudio(): void {
@@ -206,11 +222,11 @@ export async function startGame(): Promise<() => void> {
     if (element.style.transform) element.style.transform = ''
   }
 
-  function animate(): void {
-    animation = requestAnimationFrame(animate)
-    const now = performance.now()
+  function renderFrame(now: number): void {
+    renderCount += 1
     const previous = state
-    if (active) {
+    const canSimulate = active && state.phase !== 'paused' && state.phase !== 'set_end' && state.phase !== 'match_end'
+    if (canSimulate) {
       const ai = getAIConfig(options.difficulty, options.style, options.mode === 'training')
       state = stepFrame(now, state, view, { away: ai, home: options.aiVsAi ? ai : undefined })
       if (state.rallyHits > previous.rallyHits) {
@@ -231,14 +247,18 @@ export async function startGame(): Promise<() => void> {
     } else {
       view.lastTime = now
       view.accumulator = 0
-      // The menu keeps one softly blurred court render behind the panel. Do
-      // not spend a full 3D frame budget on an inactive session.
-      if (now - lastIdleRender < 200) return
-      lastIdleRender = now
     }
     syncFrameView(now, state, view, objects, prediction)
-    objects.arena.update(now / 1000, active ? state.rallyHits : 0)
-    ui.update(state, objects.opportunity)
+    const hudChanged = state.phase !== previous.phase || state.rallyHits !== previous.rallyHits
+      || state.lastPoint !== previous.lastPoint || state.lastHitter !== previous.lastHitter
+    if (!active || hudChanged || now - lastArenaRender >= 33) {
+      objects.arena.update(now / 1000, active ? state.rallyHits : 0)
+      lastArenaRender = now
+    }
+    if (hudChanged || now - lastHudRender >= 50) {
+      ui.update(state, objects.opportunity)
+      lastHudRender = now
+    }
     applyShake(now)
     objects.renderer.render(scene, objects.camera)
     if (recorder.isRecording()) {
@@ -246,12 +266,17 @@ export async function startGame(): Promise<() => void> {
       recorder.updateHud({ scoreText: text('score-overlay'), setText: text('set-overlay'), rallyText: text('rally-overlay'), statusText: text('status'), controlsText: touchDevice ? '左摇杆移动 · 短按方向键击球 · 按住拖动瞄准' : 'WASD 移动 · J/K/L 选择方向 · 松开击球' })
       recorder.composite(objects.renderer.domElement)
     }
+    if (active && !canSimulate && !recorder.isRecording()) {
+      input.disconnect()
+      scheduler.stopContinuous()
+    }
   }
 
   function onResize(): void {
     objects.camera.aspect = window.innerWidth / window.innerHeight
     objects.camera.updateProjectionMatrix()
     objects.renderer.setSize(window.innerWidth, window.innerHeight)
+    scheduler.request()
   }
   function onHidden(): void {
     if (document.hidden && active && state.phase !== 'paused') dispatch({ type: 'PAUSE', playerIndex: 0 })
@@ -263,15 +288,22 @@ export async function startGame(): Promise<() => void> {
   const onOrientationChange = () => setTimeout(onResize, 300)
   window.addEventListener('orientationchange', onOrientationChange)
   document.addEventListener('visibilitychange', onHidden)
-  if (import.meta.env.DEV) {
-    Object.defineProperty(window, '__badminton__', { configurable: true, value: { getState: () => structuredClone(state), isRecording: () => recorder.isRecording() } })
+  if (import.meta.env.DEV || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    Object.defineProperty(window, '__badminton__', { configurable: true, value: {
+      getState: () => structuredClone(state),
+      getRenderCount: () => renderCount,
+      isActive: () => active,
+      isRecording: () => recorder.isRecording(),
+    } })
   }
-  animate()
+  scheduler = createRenderScheduler({ frameIntervalMs: 1000 / 60, render: renderFrame })
+  scheduler.request()
   return () => {
     updates.dispose()
-    cancelAnimationFrame(animation)
+    scheduler.dispose()
     input.disconnect()
     disconnectHotkeys()
+    disconnectGamepadStatus()
     window.removeEventListener('resize', onResize)
     window.removeEventListener('orientationchange', onOrientationChange)
     document.removeEventListener('visibilitychange', onHidden)

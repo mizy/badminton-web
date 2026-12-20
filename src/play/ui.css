@@ -630,3 +630,297 @@
   .play-option-notes { min-height: 34px; }
   .play-menu-footer { margin: 0 17px; }
 }
+
+/* Current HUD pass. Keep the court as the hero and use thin glass layers for
+   state, with the bright colors reserved for player actions and scoring. */
+.play-ui {
+  --play-deep: #061322;
+  --play-panel: rgb(6 19 34 / 68%);
+  --play-panel-strong: rgb(6 19 34 / 86%);
+  --play-line: rgb(205 232 255 / 18%);
+  --play-muted: #a7bfd8;
+  --play-paper: #f5f8ff;
+  --play-home: #62e4ff;
+  --play-away: #ffad68;
+  --play-lemon: #d4f58a;
+}
+
+.play-hud::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(2 8 18 / 22%), transparent 25%, transparent 72%, rgb(2 8 18 / 28%));
+}
+
+.play-court-brand {
+  z-index: 2;
+  top: 22px;
+  left: 24px;
+  gap: 5px;
+  text-shadow: 0 2px 16px rgb(0 0 0 / 42%);
+}
+
+.play-court-brand b {
+  font-size: 17px;
+  letter-spacing: .16em;
+  font-weight: 780;
+}
+
+.play-court-brand span {
+  color: rgb(225 240 255 / 72%);
+  font-size: 9px;
+}
+
+.play-scoreboard {
+  z-index: 3;
+  width: min(340px, calc(100vw - 32px));
+  padding: 10px 18px 12px;
+  border: 1px solid rgb(208 233 255 / 18%);
+  border-top: 2px solid var(--play-home);
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(180deg, rgb(6 19 34 / 80%), rgb(6 19 34 / 54%));
+  box-shadow: 0 18px 46px rgb(0 0 0 / 26%), inset 0 1px 0 rgb(255 255 255 / 9%);
+  backdrop-filter: blur(16px) saturate(130%);
+}
+
+.play-score {
+  height: 52px;
+  gap: 19px;
+}
+
+.play-score > span {
+  gap: 12px;
+  font-weight: 650;
+}
+
+.play-score strong {
+  font-size: 44px;
+  line-height: .95;
+}
+
+.play-score-meta {
+  color: rgb(220 237 255 / 70%);
+}
+
+.play-tools {
+  z-index: 4;
+  top: 20px;
+  right: 22px;
+}
+
+.play-tools button {
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid rgb(205 232 255 / 16%);
+  background: rgb(6 19 34 / 58%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 8px 18px rgb(0 0 0 / 16%);
+  backdrop-filter: blur(12px);
+}
+
+.play-tools button:hover:not(:disabled),
+.play-tools button:focus-visible {
+  border-color: var(--play-home);
+  background: rgb(15 48 68 / 78%);
+  transform: translateY(-1px);
+}
+
+.play-training {
+  z-index: 3;
+  top: 145px;
+  left: 22px;
+  border: 1px solid rgb(205 232 255 / 13%);
+  border-left: 2px solid var(--play-lemon);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgb(6 19 34 / 78%), rgb(6 19 34 / 48%));
+  box-shadow: 0 18px 38px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  backdrop-filter: blur(15px);
+}
+
+.play-shot-cue {
+  z-index: 3;
+  top: 190px;
+  right: 22px;
+  border: 1px solid rgb(205 232 255 / 16%);
+  border-right: 3px solid var(--play-home);
+  border-radius: 13px;
+  background: rgb(6 19 34 / 68%);
+  box-shadow: 0 14px 30px rgb(0 0 0 / 20%);
+  backdrop-filter: blur(13px);
+}
+
+.play-shot-cue[data-smash="true"] {
+  border-color: rgb(255 180 94 / 46%);
+  border-right-color: #ffb45e;
+}
+
+.play-gamepad-hud {
+  position: absolute;
+  z-index: 4;
+  top: 88px;
+  right: 22px;
+  display: none;
+  width: min(272px, calc(100vw - 32px));
+  gap: 9px;
+  padding: 11px 12px 10px;
+  border: 1px solid rgb(205 232 255 / 20%);
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgb(6 19 34 / 82%), rgb(9 33 51 / 66%));
+  box-shadow: 0 16px 32px rgb(0 0 0 / 24%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  backdrop-filter: blur(14px) saturate(130%);
+  opacity: 0;
+  transform: translateY(-6px) scale(.98);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.play-ui[data-gamepad="true"] .play-gamepad-hud {
+  display: grid;
+  opacity: 1;
+  transform: none;
+}
+
+.play-gamepad-hud > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.play-gamepad-hud .play-eyebrow {
+  color: var(--play-home);
+  font-size: 9px;
+}
+
+.play-gamepad-hud strong {
+  color: var(--play-paper);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.play-gamepad-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.play-gamepad-buttons b {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid rgb(205 232 255 / 20%);
+  border-radius: 50%;
+  color: var(--play-muted);
+  background: rgb(255 255 255 / 5%);
+  font: 700 9px/1 "SFMono-Regular", Consolas, monospace;
+  transition: color 100ms, border-color 100ms, background-color 100ms, box-shadow 100ms, transform 100ms;
+}
+
+.play-gamepad-buttons b[data-pad-button="A"] {
+  color: var(--play-home);
+  border-color: rgb(98 228 255 / 42%);
+}
+
+.play-gamepad-buttons b[data-pad-button="B"] {
+  color: var(--play-away);
+  border-color: rgb(255 173 104 / 42%);
+}
+
+.play-gamepad-buttons b[data-pad-button="X"] { color: #d4f58a; }
+.play-gamepad-buttons b[data-pad-button="Y"] { color: #bca5ff; }
+
+.play-gamepad-buttons b[data-pressed="true"] {
+  color: var(--play-deep);
+  border-color: currentColor;
+  background: var(--play-paper);
+  box-shadow: 0 0 20px currentColor, 0 0 6px currentColor inset;
+  transform: translateY(-3px) scale(1.12);
+}
+
+.play-gamepad-hud small {
+  color: rgb(220 237 255 / 65%);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.play-console {
+  z-index: 3;
+  width: min(1180px, calc(100% - 44px));
+  border-top: 1px solid rgb(205 232 255 / 12%);
+  background: linear-gradient(180deg, transparent, rgb(6 19 34 / 74%));
+  box-shadow: 0 -16px 40px rgb(0 0 0 / 12%);
+}
+
+.play-feedback {
+  border-radius: 12px;
+  background: rgb(6 19 34 / 62%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
+  backdrop-filter: blur(12px);
+}
+
+.play-shots li {
+  border-color: rgb(205 232 255 / 16%);
+  border-radius: 14px;
+  background: rgb(6 19 34 / 72%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 10px 24px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(12px);
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.play-shots li[data-available="true"] {
+  border-color: color-mix(in srgb, var(--shot-accent, var(--play-lemon)) 72%, transparent);
+}
+
+.play-shots li[data-selected="true"] {
+  transform: translateY(-3px);
+  border-color: var(--shot-accent, var(--play-home));
+  box-shadow: 0 0 22px color-mix(in srgb, var(--shot-accent, var(--play-home)) 30%, transparent), inset 0 1px 0 rgb(255 255 255 / 11%);
+}
+
+.play-modal-layer {
+  background: radial-gradient(80% 100% at 50% 0%, rgb(18 57 78 / 32%), rgb(4 12 24 / 78%) 70%);
+}
+
+.play-menu {
+  border: 1px solid rgb(205 232 255 / 20%);
+  border-top: 3px solid var(--play-home);
+  border-radius: 22px;
+  background: linear-gradient(130deg, rgb(8 27 45 / 96%), rgb(4 13 25 / 98%));
+  box-shadow: 0 34px 110px rgb(0 0 0 / 48%), inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+.play-menu-masthead {
+  border-bottom-color: rgb(205 232 255 / 13%);
+}
+
+.play-setup {
+  border-color: rgb(205 232 255 / 15%);
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgb(5 17 30 / 62%), rgb(10 38 52 / 32%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+.play-mode-button {
+  min-height: 56px;
+  border-radius: 14px;
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.play-mode-button:hover,
+.play-mode-button:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 25px rgb(0 0 0 / 24%);
+}
+
+@media (max-width: 800px) {
+  .play-gamepad-hud { top: 80px; right: 12px; width: 230px; padding: 8px 9px; }
+  .play-gamepad-hud small { font-size: 8px; }
+  .play-gamepad-buttons b { width: 24px; height: 24px; }
+  .play-console { width: calc(100% - 24px); }
+}
+
+@media (max-width: 600px) {
+  .play-gamepad-hud { top: 72px; right: 10px; width: 210px; }
+  .play-court-brand { top: 14px; left: 12px; }
+  .play-court-brand b { font-size: 12px; }
+}

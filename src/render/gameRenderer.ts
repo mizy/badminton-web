@@ -9,12 +9,17 @@ export type GameRenderer = WebGPURenderer
 export async function createGameRenderer(canvas: HTMLCanvasElement): Promise<GameRenderer> {
   const renderer = await createRenderer(canvas)
   renderer.setSize(window.innerWidth, window.innerHeight)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25))
+  // Keep the game at one device pixel per render pixel. On Retina displays
+  // this removes a large amount of fragment work while the court remains
+  // crisp through WebGPU antialiasing and the post-process-free scene.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.18
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  // WebGPU uses the supported PCF path. PCFSoftShadowMap is deprecated by
+  // WebGPURenderer and only adds a console warning during startup.
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.domElement.setAttribute('aria-label', '羽毛球单打球场')
   renderer.domElement.tabIndex = 0
   renderer.domElement.style.outline = 'none'

@@ -15,7 +15,7 @@ export type { KeyMapping } from './keyboard'
 export { combineInputAdapters } from './combined'
 
 export { createGamepadAdapter } from './gamepad'
-export type { GamepadMapping } from './gamepad'
+export type { GamepadAdapter, GamepadButtonId, GamepadMapping, GamepadStatus } from './gamepad'
 
 export { createTouchAdapter, detectTap } from './touch'
 export type { TouchZone } from './touch'

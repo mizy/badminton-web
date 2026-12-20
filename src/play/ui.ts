@@ -7,6 +7,7 @@ import { getMatchPoint } from '../game/match'
 import { PERSONAS, getPersona, type PersonaId } from '../ai/personas'
 import { getLegalShots } from '../ai/tactical'
 import type { ShotOpportunity } from '../character/interception'
+import type { GamepadStatus } from '../input/gamepad'
 import './ui.css'
 import './touchControls.css'
 
@@ -123,6 +124,8 @@ interface InstallPromptEvent extends Event {
 export interface PlayUIOptions {
   /** 触屏设备：挂载虚拟摇杆 / 击球按钮，并把键盘提示替换为触屏说明。 */
   touch?: boolean
+  /** 显示手柄连接和技术动作提示。 */
+  gamepad?: boolean
 }
 
 /** Owns DOM only. Session changes, audio, prediction and recording belong to the caller. */
@@ -130,6 +133,7 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
   update(state: GameState, opportunity?: ShotOpportunity | null): void
   showMenu(): void
   setRecording(recording: boolean): void
+  setGamepadStatus(status: GamepadStatus): void
   /** 触屏操作层的容器；桌面设备下同样存在但隐藏，供键盘路径忽略。 */
   touchRoot: HTMLElement
   destroy(): void
@@ -139,12 +143,20 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
   root.id = 'play-ui'
   root.className = 'play-ui'
   if (touch) root.dataset.input = 'touch'
+  if (options.gamepad) root.dataset.gamepad = 'false'
   root.innerHTML = `
     <div class="play-hud" data-ui="hud" hidden>
       <div class="play-vignette" aria-hidden="true"></div>
       <div class="play-court-brand" aria-hidden="true"><b>RALLY / ARENA</b><span>羽毛球 · 单人竞技</span></div>
       <div class="play-shot-cue" data-ui="shot-cue" data-active="false"><b data-ui="shot-cue-title"></b><span data-ui="shot-cue-note"></span></div>
       <div class="play-impact-readout" data-ui="impact" data-active="false" aria-hidden="true"></div>
+      <aside class="play-gamepad-hud" data-ui="gamepad-hud" data-connected="false" aria-live="polite">
+        <div><span class="play-eyebrow">GAMEPAD LINK</span><strong data-ui="gamepad-status">未连接</strong></div>
+        <div class="play-gamepad-buttons" aria-label="手柄操作提示">
+          <b data-pad-button="LB">LB</b><b data-pad-button="X">X</b><b data-pad-button="Y">Y</b><b data-pad-button="B">B</b><b data-pad-button="A">A</b><b data-pad-button="START">＋</b>
+        </div>
+        <small data-ui="gamepad-last">左摇杆移动 · 右摇杆瞄准 · X 高远 · Y 平抽 · B 下压 · A 起跳 / 发球</small>
+      </aside>
       <header class="play-scoreboard" aria-label="比赛记分牌">
         <div class="play-score-top">
           <span class="play-eyebrow" data-ui="mode-label">单打比赛</span>
@@ -318,6 +330,9 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
   const pointTitle = ui('point-title')
   const pointReason = ui('point-reason')
   const flash = ui('flash')
+  const gamepadHud = ui('gamepad-hud')
+  const gamepadStatus = ui('gamepad-status')
+  const gamepadLast = ui('gamepad-last')
   const pauseButton = ui<HTMLButtonElement>('pause')
   const soundButton = ui<HTMLButtonElement>('sound')
   const predictionButton = ui<HTMLButtonElement>('prediction')
@@ -398,6 +413,7 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
   let predictionEnabled = true
   let mode: SessionOptions['mode'] = 'match'
   let destroyed = false
+  let gamepadPulseTimer: ReturnType<typeof setTimeout> | null = null
   const events = new AbortController()
   const { signal } = events
   const installPanel = ui('install-panel')
@@ -765,6 +781,23 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
     } else showDialog(null)
   }
 
+  function setGamepadStatus(status: GamepadStatus): void {
+    if (destroyed) return
+    root.dataset.gamepad = String(status.connected)
+    gamepadHud.dataset.connected = String(status.connected)
+    text(gamepadStatus, status.connected ? `已连接 · ${status.label || '标准手柄'}` : '未连接')
+    if (!status.lastButton) return
+    const button = root.querySelector<HTMLElement>(`[data-pad-button="${status.lastButton}"]`)
+    if (!button) return
+    button.dataset.pressed = 'true'
+    text(gamepadLast, `${status.lastButton} · ${status.lastButton === 'A' ? '起跳 / 发球' : status.lastButton === 'X' ? '高远 / 挑球' : status.lastButton === 'Y' ? '平抽' : status.lastButton === 'B' ? '下压' : '节奏输入'}`)
+    if (gamepadPulseTimer !== null) clearTimeout(gamepadPulseTimer)
+    gamepadPulseTimer = setTimeout(() => {
+      gamepadPulseTimer = null
+      button.dataset.pressed = 'false'
+    }, 220)
+  }
+
   difficulty.addEventListener('change', refreshSettings, { signal })
   style.addEventListener('change', refreshSettings, { signal })
   loadout.addEventListener('change', refreshSettings, { signal })
@@ -854,11 +887,14 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
       text(recordButton, recording ? '停止录像' : '开始录像')
       recordButton.title = recording ? '正在录制，点击停止并保存' : '手动开始录像，不会自动录制'
     },
+    setGamepadStatus,
     destroy(): void {
       if (destroyed) return
       destroyed = true
       if (bannerTimer !== null) clearTimeout(bannerTimer)
       bannerTimer = null
+      if (gamepadPulseTimer !== null) clearTimeout(gamepadPulseTimer)
+      gamepadPulseTimer = null
       events.abort()
       root.remove()
       if (returnFocus?.isConnected && !returnFocus.closest('[hidden], [inert]')) returnFocus.focus({ preventScroll: true })
