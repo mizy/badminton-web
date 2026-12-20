@@ -5,6 +5,13 @@ import { readFileSync } from 'node:fs'
 export default defineConfig({
   root: '.',
   publicDir: 'public',
+  resolve: {
+    // Three's WebGPU entry and the classic entry share source types, but the
+    // browser treats them as different module graphs. Keep every game import
+    // on the WebGPU graph so renderer culling sees the same Object3D prototype.
+    alias: [{ find: /^three$/, replacement: 'three/webgpu' }],
+    dedupe: ['three'],
+  },
   plugins: [{
     name: 'offline-game',
     apply: 'build',

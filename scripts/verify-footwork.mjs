@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core'
 const url = process.env.PLAY_URL ?? 'http://127.0.0.1:3000'
 const output = '.workbuddy/footwork'
 await mkdir(output, { recursive: true })
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--enable-unsafe-webgpu'] })
 const context = await browser.createBrowserContext()
 try {
   const results = []

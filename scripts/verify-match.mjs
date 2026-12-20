@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import puppeteer from 'puppeteer-core'
 
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--enable-unsafe-webgpu'] })
 try {
   const page = await browser.newPage()
   await page.setViewport({ width: 1440, height: 900 })

@@ -4,7 +4,7 @@ import puppeteer from 'puppeteer-core'
 
 const url = process.env.PLAY_URL ?? 'http://127.0.0.1:4173'
 await mkdir('.workbuddy/mobile-pwa', { recursive: true })
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--enable-unsafe-webgpu'] })
 try {
   const errors = []
   for (const [name, width, height, mobile] of [['desktop', 1440, 900, false], ['mobile', 393, 852, true]]) {

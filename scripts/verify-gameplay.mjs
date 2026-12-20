@@ -7,7 +7,7 @@ const url = process.env.PLAY_URL ?? 'http://127.0.0.1:3000'
 const output = '.workbuddy/gameplay'
 const profileFrames = process.env.PROFILE_FRAMES === '1'
 await mkdir(output, { recursive: true })
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--enable-unsafe-webgpu'] })
 try {
   const page = await browser.newPage()
   await page.setViewport({ width: 1440, height: 900 })

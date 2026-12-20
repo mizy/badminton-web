@@ -4,6 +4,7 @@ import type { PlayerState } from '../character/types'
 import { ANKLE_HEIGHT, poseLimb, type PlayerSkeleton, type Limb } from './playerSkeleton'
 
 const MAX_VISIBLE_FOOT_SPEED = 10
+const UP = new THREE.Vector3(0, 1, 0)
 
 interface Foot {
   position: THREE.Vector3
@@ -23,51 +24,133 @@ export interface FootworkMotion {
   initialized: boolean
   origin: THREE.Vector3
   moving: boolean
+  lastPoint: PlayerState['movement']['footworkPoint']
 }
 
 export function createFootwork(): FootworkMotion {
   const foot = (): Foot => ({ position: new THREE.Vector3(), from: new THREE.Vector3(),
     to: new THREE.Vector3(), offset: new THREE.Vector3(), elapsed: 0, duration: 0, lift: 0,
     rotation: new THREE.Quaternion(), landingRotation: new THREE.Quaternion() })
-  return { feet: [foot(), foot()], next: 0, initialized: false, origin: new THREE.Vector3(), moving: false }
+  return { feet: [foot(), foot()], next: 0, initialized: false, origin: new THREE.Vector3(), moving: false, lastPoint: null }
 }
 
-function landingOffset(player: PlayerState, direction: THREE.Vector3, sign: number, speed: number): THREE.Vector3 {
-  const depth = player.movement.footworkPoint?.split('-')[0]
-  const lateral = direction.x < 0 ? 1 : -1
+function movementDirection(rig: PlayerSkeleton, player: PlayerState): THREE.Vector3 {
+  const direction = new THREE.Vector3(player.movement.currentVel.x, 0, player.movement.currentVel.z)
+  if (direction.lengthSq() < 0.01) direction.set(player.movement.targetDir.x, 0, player.movement.targetDir.z)
+  // The hips rotate into a stroke stance. Footwork direction remains relative
+  // to the player's court-facing root, otherwise a side-on backswing changes
+  // which corner the feet think they are travelling toward.
+  const rotation = rig.group.getWorldQuaternion(new THREE.Quaternion())
+  direction.applyQuaternion(rotation.invert())
+  if (direction.lengthSq() < 0.01) direction.set(0, 0, 1)
+  return direction.normalize()
+}
+
+function localLateral(direction: THREE.Vector3, player: PlayerState): number {
+  if (player.movement.footworkPoint?.endsWith('right')) return -1
+  if (player.movement.footworkPoint?.endsWith('left')) return 1
+  if (Math.abs(direction.x) > 0.08) return direction.x < 0 ? -1 : 1
+  return -1
+}
+
+function footworkDepth(player: PlayerState, direction: THREE.Vector3): 'front' | 'mid' | 'back' {
+  const pointDepth = player.movement.footworkPoint?.split('-')[0]
+  if (pointDepth === 'front' || pointDepth === 'mid' || pointDepth === 'back') return pointDepth
+  if (direction.z > 0.3) return 'front'
+  if (direction.z < -0.3) return 'back'
+  return 'mid'
+}
+
+/**
+ * Returns the six-point plant pattern in avatar space. The avatar faces +Z,
+ * anatomical right is -X, and the racket foot starts slightly forward. Each
+ * corner has a clear lead foot so a lunge or crossover reads as badminton
+ * footwork instead of two feet being dragged by the pelvis.
+ */
+function plantOffsets(player: PlayerState, direction: THREE.Vector3): [THREE.Vector3, THREE.Vector3] {
+  const ready: [THREE.Vector3, THREE.Vector3] = [
+    new THREE.Vector3(-0.16, 0, 0.10),
+    new THREE.Vector3(0.16, 0, -0.08),
+  ]
+  if (player.movement.footwork === 'ready' || player.movement.footwork === 'recover') return ready
+  if (player.movement.footwork === 'start') {
+    return [new THREE.Vector3(-0.18, 0, 0.06), new THREE.Vector3(0.18, 0, -0.02)]
+  }
+
+  const lateral = localLateral(direction, player)
+  const depth = footworkDepth(player, direction)
+  const outer = depth === 'front'
+    ? new THREE.Vector3(lateral * 0.24, 0, 0.48)
+    : depth === 'back'
+      ? new THREE.Vector3(lateral * 0.38, 0, -0.38)
+      : new THREE.Vector3(lateral * 0.36, 0, 0.02)
+  const inner = depth === 'front'
+    ? new THREE.Vector3(-lateral * 0.50, 0, -0.60)
+    : depth === 'back'
+      ? new THREE.Vector3(-lateral * 0.12, 0, -0.16)
+      : new THREE.Vector3(-lateral * 0.15, 0, -0.02)
+
+  // local x < 0 is the right foot. The outer foot leads to every corner.
+  return lateral < 0 ? [outer, inner] : [inner, outer]
+}
+
+function footTargetRotation(base: THREE.Quaternion, direction: THREE.Vector3, player: PlayerState): THREE.Quaternion {
+  if (player.movement.footwork === 'ready' || player.movement.footwork === 'recover') return base.clone()
+  const depth = footworkDepth(player, direction)
+  const turn = Math.atan2(direction.x, direction.z)
+  const amount = depth === 'mid' ? 0.36 : 0.68
+  return base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(UP, turn * amount))
+}
+
+function legacyLandingOffset(player: PlayerState, direction: THREE.Vector3, sign: number, speed: number): THREE.Vector3 {
   const offset = new THREE.Vector3(-sign * 0.15, 0, sign === 1 ? -0.08 : 0.08)
-  if (player.movement.footwork === 'ready') return offset
+  if (player.movement.footwork === 'ready' || player.movement.footwork === 'recover') return offset
   if (player.movement.footwork === 'start') return offset.add(new THREE.Vector3(-sign * 0.08, 0, sign * 0.04))
-  if (player.movement.footwork === 'recover') return offset
   if (player.movement.footwork === 'lunge' && speed < 2.8) {
     return offset.addScaledVector(direction, sign === 1 ? 0.48 : -0.72)
   }
-  if (depth === 'back' && Math.abs(direction.x) > 0.3) {
-    offset.x += sign === -lateral ? -lateral * 0.42 : lateral * 0.02
-    offset.z -= sign === -lateral ? 0.22 : 0.04
-  } else if (depth === 'mid' || player.movement.footwork === 'chasse') {
-    const side = direction.x < 0 ? 1 : -1
-    offset.x -= side * (sign === side ? 0.20 : 0.025)
-  }
+  if (player.movement.footwork === 'retreat') offset.z -= sign * 0.12
+  if (player.movement.footwork === 'chasse') offset.x -= sign * 0.12
   return offset
 }
 
-function groundTarget(rig: PlayerSkeleton, player: PlayerState, sign: number, speed: number, lead = 0): THREE.Vector3 {
-  // Feet follow the hip stance; the chest can wind up independently above them.
+function legacyGroundTargets(rig: PlayerSkeleton, player: PlayerState, lead = 0): [THREE.Vector3, THREE.Vector3] {
   const rotation = rig.hips.getWorldQuaternion(new THREE.Quaternion())
   const direction = new THREE.Vector3(player.movement.currentVel.x, 0, player.movement.currentVel.z)
   if (direction.lengthSq() < 0.01) direction.set(player.movement.targetDir.x, 0, player.movement.targetDir.z)
   direction.applyQuaternion(rotation.clone().invert())
   if (direction.lengthSq() < 0.01) direction.set(0, 0, 1)
   direction.normalize()
-  const target = landingOffset(player, direction, sign, speed).applyQuaternion(rotation)
-    .add(rig.hips.getWorldPosition(new THREE.Vector3()))
-  if (speed > 0.1) {
+  return [1, -1].map(sign => {
+    const target = legacyLandingOffset(player, direction, sign, Math.hypot(player.movement.currentVel.x, player.movement.currentVel.z))
+      .applyQuaternion(rotation).add(rig.hips.getWorldPosition(new THREE.Vector3()))
     target.x += player.movement.currentVel.x * lead
     target.z += player.movement.currentVel.z * lead
-  }
-  target.y = ANKLE_HEIGHT
-  return target
+    target.y = ANKLE_HEIGHT
+    return target
+  }) as [THREE.Vector3, THREE.Vector3]
+}
+
+function groundTargets(rig: PlayerSkeleton, player: PlayerState, lead = 0): [THREE.Vector3, THREE.Vector3] {
+  // Feet follow the hip stance. The chest can wind up independently above them.
+  const direction = movementDirection(rig, player)
+  const rotation = rig.group.getWorldQuaternion(new THREE.Quaternion())
+  const hip = rig.hips.getWorldPosition(new THREE.Vector3())
+  const offsets = plantOffsets(player, direction)
+  return offsets.map(offset => {
+    const target = offset.clone().applyQuaternion(rotation).add(hip)
+    if (lead > 0) {
+      target.x += player.movement.currentVel.x * lead
+      target.z += player.movement.currentVel.z * lead
+    }
+    target.y = ANKLE_HEIGHT
+    return target
+  }) as [THREE.Vector3, THREE.Vector3]
+}
+
+function leadingFoot(player: PlayerState, direction: THREE.Vector3): 0 | 1 {
+  if (player.movement.footwork === 'ready' || player.movement.footwork === 'recover') return 0
+  return localLateral(direction, player) < 0 ? 0 : 1
 }
 
 function reachable(chain: Limb, target: THREE.Vector3, travel = new THREE.Vector3()): void {
@@ -87,13 +170,12 @@ export function updateFootwork(rig: PlayerSkeleton, motion: FootworkMotion, play
   const origin = new THREE.Vector3(...player.pos)
   const reset = !motion.initialized || dt > 0.1 || origin.distanceTo(motion.origin) > 0.7
   motion.origin.copy(origin)
-  const targets = [groundTarget(rig, player, 1, speed), groundTarget(rig, player, -1, speed)]
-  const rotation = rig.hips.getWorldQuaternion(new THREE.Quaternion())
-  const direction = new THREE.Vector3(player.movement.currentVel.x, 0, player.movement.currentVel.z)
-  if (direction.lengthSq() < 0.01) direction.set(player.movement.targetDir.x, 0, player.movement.targetDir.z)
-  if (player.movement.footwork === 'lunge' && direction.lengthSq() > 0.01) {
-    rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(direction.x, direction.z))
-  }
+  const direction = movementDirection(rig, player)
+  const rotation = rig.group.getWorldQuaternion(new THREE.Quaternion())
+  const footRotation = footTargetRotation(rotation, direction, player)
+  const targets = player.movement.footworkPoint ? groundTargets(rig, player) : legacyGroundTargets(rig, player)
+  const pointChanged = motion.lastPoint !== player.movement.footworkPoint
+  motion.lastPoint = player.movement.footworkPoint
   if (player.body.phase === 'airborne') {
     airborneFeet(rig, motion, player)
     motion.initialized = false
@@ -110,7 +192,7 @@ export function updateFootwork(rig: PlayerSkeleton, motion: FootworkMotion, play
     motion.moving = false
   }
   if (speed > 0.1 && !motion.moving) {
-    motion.next = targets[0].clone().sub(targets[1]).dot(direction) >= 0 ? 0 : 1
+    motion.next = leadingFoot(player, direction)
     if (!reset && dt > 0 && player.movement.footwork === 'start') {
       // A small split-step widens the base before the directional push-off.
       motion.feet.forEach((foot, i) => {
@@ -121,12 +203,16 @@ export function updateFootwork(rig: PlayerSkeleton, motion: FootworkMotion, play
         foot.elapsed = 0
         foot.duration = 0.10
         foot.lift = 0.045
-        foot.landingRotation.copy(rotation)
+        foot.landingRotation.copy(footRotation)
       })
     }
   }
+  // When the rally changes corner, the old support foot must stay planted.
+  // Select the new corner's lead foot immediately instead of continuing the
+  // previous cadence and making the right foot slide into the next target.
+  if (speed > 0.1 && pointChanged) motion.next = leadingFoot(player, direction)
   motion.moving = speed > 0.1
-  advanceFeet(rig, motion, player, targets, rotation, speed, Math.min(dt, 0.05))
+  advanceFeet(rig, motion, player, targets, footRotation, speed, Math.min(dt, 0.05))
   // Let the pelvis yield slightly over a planted support instead of dragging
   // that foot to keep a fixed hip height. The racket shoulder stays independent.
   const drop = Math.max(0, ...[rig.rightLeg, rig.leftLeg].map((chain, i) => {
@@ -256,7 +342,10 @@ function advanceFeet(rig: PlayerSkeleton, motion: FootworkMotion, player: Player
   foot.duration = Math.max(THREE.MathUtils.clamp(0.23 - speed * 0.02, 0.11, 0.23),
     1.5 * distance / (swingSpeed - 1.5 * speed))
   foot.from.copy(foot.position)
-  foot.to.copy(groundTarget(rig, player, index === 0 ? 1 : -1, speed, foot.duration))
+  const nextTargets = player.movement.footworkPoint
+    ? groundTargets(rig, player, foot.duration)
+    : legacyGroundTargets(rig, player, foot.duration)
+  foot.to.copy(nextTargets[index])
   const travel = new THREE.Vector3(player.movement.currentVel.x, 0, player.movement.currentVel.z).multiplyScalar(foot.duration)
   reachable(index === 0 ? rig.rightLeg : rig.leftLeg, foot.to, travel)
   foot.offset.copy(foot.to).sub(rig.hips.getWorldPosition(new THREE.Vector3())).sub(travel)
@@ -265,7 +354,7 @@ function advanceFeet(rig: PlayerSkeleton, motion: FootworkMotion, player: Player
   // Leave the floor on the same frame that the horizontal step starts. A
   // grounded first frame makes a support foot appear to slide when the player
   // releases or reverses movement between render samples.
-  foot.position.y = ANKLE_HEIGHT + 0.004
+  foot.position.y = ANKLE_HEIGHT
   foot.landingRotation.copy(rotation)
   foot.elapsed = 0
   motion.next = index === 0 ? 1 : 0
