@@ -26,7 +26,8 @@
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
-    "three": "^0.170.0"
+    "mz-3d-viewer": "file:../mz-3d-viewer",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@storybook/addon-essentials": "8.6.14",
@@ -34,7 +35,7 @@
     "@storybook/html": "8.6.14",
     "@storybook/html-vite": "8.6.14",
     "@types/node": "^22.20.4",
-    "@types/three": "^0.170.0",
+    "@types/three": "^0.187.0",
     "puppeteer-core": "^25.1.0",
     "storybook": "8.6.14",
     "typescript": "^5.6.0",

@@ -1,6 +1,6 @@
 # 🏸 badminton-web
 
-基于 Three.js 的 3D 羽毛球游戏，纯浏览器运行，零后端依赖。
+基于 Three.js 和 `mz-3d-viewer` WebGPU renderer 的 3D 羽毛球游戏，纯浏览器运行，零后端依赖。
 
 ## Rally Arena 玩法
 
@@ -32,7 +32,7 @@
 
 ## 技术栈
 
-- **渲染**：Three.js 0.170
+- **渲染**：Three.js 0.187 + `mz-3d-viewer/renderer` WebGPU
 - **构建**：Vite + TypeScript
 - **可视化调试**：Storybook + lil-gui
 - **测试**：Vitest
@@ -55,6 +55,8 @@ pnpm test
 # 类型检查
 pnpm typecheck
 ```
+
+游戏使用 WebGPU-only 渲染路径。启动时由 `mz-3d-viewer/renderer` 创建设备和 renderer，游戏场景层继续负责球场、球员、羽球与特效，游戏逻辑层不依赖渲染后端。浏览器需要开启硬件加速并支持 WebGPU。
 
 ## 手机与 PWA
 

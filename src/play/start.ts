@@ -17,18 +17,21 @@ import { createTrailSystem } from '../render/trajectory'
 import { createViewState } from './viewState'
 import { createPlayUI, type SessionOptions } from './ui'
 import { connectAutoUpdate } from './update'
+import { createGameRenderer, type GameRenderer } from '../render/gameRenderer'
 
 interface PlayStartObjects extends PlaySceneObjects {
   arena: ArenaAnimation
-  renderer: THREE.WebGLRenderer
+  renderer: GameRenderer
 }
 
-export function startGame(): () => void {
+export async function startGame(): Promise<() => void> {
+  const canvas = document.createElement('canvas')
+  const renderer = await createGameRenderer(canvas)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x101d33)
   // 雾只压很远处的背景（球场全长约 13.4m，相机距近端 ~10m）：远端不至于把对手糊掉。
   scene.fog = new THREE.Fog(0x101d33, 28, 65)
-  const objects = createPlayObjects(scene)
+  const objects = createPlayObjects(scene, renderer)
   const recorder = new Recorder()
   const view = createViewState()
   let state = gameReducer(createFullGameState(), { type: 'START_SESSION', mode: 'match', players: [createPlayer(0), createPlayer(1)] })
@@ -286,20 +289,7 @@ export function startGame(): () => void {
   }
 }
 
-function createPlayObjects(scene: THREE.Scene): PlayStartObjects {
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setSize(window.innerWidth, window.innerHeight)
-  // Keep the 3D court responsive on high-DPI displays. The game still renders
-  // at native CSS size while avoiding a disproportionate GPU cost during play.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25))
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.18
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
-  renderer.domElement.setAttribute('aria-label', '羽毛球单打球场')
-  renderer.domElement.tabIndex = 0
-  renderer.domElement.style.outline = 'none'
+function createPlayObjects(scene: THREE.Scene, renderer: GameRenderer): PlayStartObjects {
   document.body.appendChild(renderer.domElement)
   const camera = createGameCamera()
   const arena = createCourt(scene)
