@@ -133,7 +133,7 @@ describe('keyboard court-relative controls', () => {
     expect(events.at(-2)?.action).toMatchObject({ type: 'SWING_START', direction: 'up', slice: true, aim: { lateral: 0, depth: 0 } })
     expect(lastAction()).toEqual({ type: 'SWING_RELEASE' })
     tap('KeyJ')
-    expect(events.at(-2)?.action).toEqual({ type: 'SWING_START', shot: 'CLEAR', slice: true, aim: { lateral: 0, depth: 0 } })
+    expect(events.at(-2)?.action).toEqual({ type: 'SWING_START', direction: 'up', slice: true, aim: { lateral: 0, depth: 0 } })
   })
 
   it.each([

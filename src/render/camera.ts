@@ -68,6 +68,8 @@ interface CameraSmoothingState {
   mode: CameraMode
   /** 竖屏取景与宽屏取景距离差很大，转屏时一次性跳到位，不做 lerp 拖影。 */
   portrait: boolean
+  projectionFov: number
+  projectionAspect: number
 }
 const cameraState = new WeakMap<THREE.PerspectiveCamera, CameraSmoothingState>()
 
@@ -150,7 +152,11 @@ export function updateCamera(
 ): void {
   // 竖屏 = 视口比宽还高：横向视锥极窄，改用竖屏取景参数（见 PORTRAIT_* 常量）。
   const portrait = currentMode === 'third_person' && camera.aspect < 1
-  camera.fov = portrait ? PORTRAIT_FOV : LANDSCAPE_FOV
+  const nextFov = portrait ? PORTRAIT_FOV : LANDSCAPE_FOV
+  const previous = cameraState.get(camera)
+  const projectionChanged = !previous || previous.projectionFov !== nextFov || previous.projectionAspect !== camera.aspect
+  camera.fov = nextFov
+  if (projectionChanged) camera.updateProjectionMatrix()
 
   if (currentMode === 'third_person') {
     viewDirection.set(playerSide === 0 ? -1 : 1, portrait ? PORTRAIT_PITCH_Y : 0.95, 0).normalize()
@@ -183,7 +189,6 @@ export function updateCamera(
     )
   }
 
-  const previous = cameraState.get(camera)
   let distance = target
   if (previous && previous.side === playerSide && previous.mode === currentMode && previous.portrait === portrait) {
     const alpha = 1 - Math.exp(-Math.max(0, dt) / SMOOTH_TAU)
@@ -191,11 +196,17 @@ export function updateCamera(
     const maxStep = previous.distance * MAX_RATE_PER_SECOND * Math.max(0, dt)
     distance = previous.distance + THREE.MathUtils.clamp(step, -maxStep, maxStep)
   }
-  cameraState.set(camera, { distance, side: playerSide, mode: currentMode, portrait })
+  cameraState.set(camera, {
+    distance,
+    side: playerSide,
+    mode: currentMode,
+    portrait,
+    projectionFov: nextFov,
+    projectionAspect: camera.aspect,
+  })
 
   camera.position.copy(frameTarget).addScaledVector(viewDirection, distance + (portrait ? 2.5 : 0.5))
   camera.up.copy(WORLD_UP)
   camera.lookAt(frameTarget)
   camera.far = Math.max(200, distance + 30)
-  camera.updateProjectionMatrix()
 }

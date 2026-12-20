@@ -66,7 +66,10 @@ export function syncFrameView(now: number, state: GameState, view: PlayViewState
     objects.shuttleGroup.visible = false
     objects.shuttleShadow.visible = false
   }
+  const markerPulse = 1 + Math.sin(now * 0.006) * 0.07
   objects.landingMarker.visible = prediction && state.mode === 'training' && !!state.shuttle
+  objects.landingMarker.scale.setScalar(markerPulse)
+  ;(objects.landingMarker.material as THREE.MeshBasicMaterial).opacity = 0.58 + (markerPulse - 0.93) * 1.6
   for (const i of [0, 1] as const) {
     const player = state.players[i]
     if (!player) continue
@@ -87,6 +90,8 @@ export function syncFrameView(now: number, state: GameState, view: PlayViewState
     objects.receptionMarker.position.set(objects.opportunity.position[0], 0.04, objects.opportunity.position[2])
     const material = objects.receptionMarker.material as THREE.MeshBasicMaterial
     material.color.setHex(home?.selectedShot === 'SMASH' ? 0xffb45e : 0x7de5ef)
+    const receptionPulse = 1 + Math.sin(now * 0.008) * 0.1
+    objects.receptionMarker.scale.setScalar(receptionPulse)
     material.opacity = 0.55 + Math.sin(now * 0.008) * 0.15
   }
   if (home) {
@@ -94,6 +99,7 @@ export function syncFrameView(now: number, state: GameState, view: PlayViewState
     objects.targetMarker.position.set(target[0], 0.045, target[2])
     // 等待发球时也亮：触屏是先拖出落点再松手发球，落点环要在按下之前就看得见。
     objects.targetMarker.visible = state.phase === 'playing' || state.phase === 'idle'
+    objects.targetMarker.scale.setScalar(1 + Math.sin(now * 0.004 + 1) * 0.05)
   }
   const server = state.mode === 'training' ? 0 : state.match?.server ?? 0
   const servingPlayer = state.players[server]

@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import type { PlayerState } from '../character/types'
 import { ANKLE_HEIGHT, poseLimb, type PlayerSkeleton, type Limb } from './playerSkeleton'
 
+const MAX_VISIBLE_FOOT_SPEED = 10
+
 interface Foot {
   position: THREE.Vector3
   from: THREE.Vector3
@@ -136,6 +138,7 @@ export function updateFootwork(rig: PlayerSkeleton, motion: FootworkMotion, play
   }))
   rig.hips.position.y -= Math.min(drop, 0.13)
   rig.hips.updateWorldMatrix(true, true)
+  pullHipsToReachFeet(rig, motion)
   const knee = player.movement.footwork === 'lunge'
     ? new THREE.Vector3(player.movement.currentVel.x, 0, player.movement.currentVel.z)
       .applyQuaternion(rig.hips.getWorldQuaternion(new THREE.Quaternion()).invert())
@@ -155,8 +158,32 @@ export function updateFootwork(rig: PlayerSkeleton, motion: FootworkMotion, play
   }
 }
 
+function pullHipsToReachFeet(rig: PlayerSkeleton, motion: FootworkMotion): void {
+  const parent = rig.hips.parent
+  if (!parent) return
+  const correction = new THREE.Vector3()
+  for (const [index, chain] of [rig.rightLeg, rig.leftLeg].entries()) {
+    const foot = motion.feet[index].position
+    const hip = chain.root.getWorldPosition(new THREE.Vector3())
+    const horizontal = new THREE.Vector2(foot.x - hip.x, foot.z - hip.z)
+    const maxReach = chain.lengths[0] + chain.lengths[1] - 0.015
+    const maxHorizontal = Math.sqrt(Math.max(0, maxReach * maxReach - (hip.y - foot.y) ** 2))
+    if (horizontal.length() <= maxHorizontal) continue
+    const amount = horizontal.length() - maxHorizontal
+    horizontal.setLength(amount)
+    const candidate = new THREE.Vector3(horizontal.x, 0, horizontal.y)
+    if (candidate.lengthSq() > correction.lengthSq()) correction.copy(candidate)
+  }
+  if (correction.lengthSq() > 1e-8) {
+    const next = rig.hips.getWorldPosition(new THREE.Vector3()).add(correction)
+    rig.hips.position.copy(parent.worldToLocal(next))
+    rig.hips.updateWorldMatrix(true, true)
+  }
+}
+
 function advanceFeet(rig: PlayerSkeleton, motion: FootworkMotion, player: PlayerState, targets: THREE.Vector3[], rotation: THREE.Quaternion, speed: number, dt: number): void {
   for (const [index, foot] of motion.feet.entries()) {
+    const before = foot.position.clone()
     if (!foot.duration) continue
     foot.elapsed = Math.min(foot.elapsed + dt, foot.duration)
     // Simulation ticks can leave microseconds at touchdown. Finish that plant
@@ -175,11 +202,33 @@ function advanceFeet(rig: PlayerSkeleton, motion: FootworkMotion, player: Player
     const t = foot.elapsed / foot.duration
     // Zero velocity at both plants, without a sharp mid-step speed peak.
     const eased = t * t * (3 - 2 * t)
+    const previous = foot.position.clone()
     foot.position.copy(foot.from).lerp(foot.to, eased)
     // Lift early, pass the support foot with a bent knee, then settle the heel.
     foot.position.y += Math.sin(Math.PI * t) ** 2 * foot.lift
+    const displacement = foot.position.clone().sub(previous)
+    const maxDisplacement = MAX_VISIBLE_FOOT_SPEED * dt
+    if (displacement.length() > maxDisplacement) {
+      foot.position.copy(previous).add(displacement.setLength(maxDisplacement))
+    }
     if (dt > 0) foot.rotation.slerp(foot.landingRotation, eased)
-    if (t === 1) foot.duration = 0
+    if (t === 1) {
+      const remainingDistance = foot.position.distanceTo(foot.to)
+      if (remainingDistance < 1e-4) foot.duration = 0
+      else {
+        foot.from.copy(foot.position)
+        foot.elapsed = 0
+        foot.duration = Math.max(0.05, remainingDistance * 1.5 / MAX_VISIBLE_FOOT_SPEED)
+      }
+    }
+    // A planted foot is allowed to move only after it has visibly entered a
+    // swing. This protects the support phase when input reverses between two
+    // render samples and prevents a horizontal ground slide.
+    if (before.y <= ANKLE_HEIGHT + 1e-5 && foot.position.y <= ANKLE_HEIGHT + 1e-5) {
+      foot.position.x = before.x
+      foot.position.z = before.z
+      foot.position.y = ANKLE_HEIGHT
+    }
   }
   if (dt === 0) return
   const threshold = speed > 0.1 ? 0.16 : 0.04
@@ -213,6 +262,10 @@ function advanceFeet(rig: PlayerSkeleton, motion: FootworkMotion, player: Player
   foot.offset.copy(foot.to).sub(rig.hips.getWorldPosition(new THREE.Vector3())).sub(travel)
   foot.offset.y = 0
   foot.lift = player.movement.footwork === 'cross' ? 0.20 : player.movement.footwork === 'chasse' ? 0.13 : 0.16
+  // Leave the floor on the same frame that the horizontal step starts. A
+  // grounded first frame makes a support foot appear to slide when the player
+  // releases or reverses movement between render samples.
+  foot.position.y = ANKLE_HEIGHT + 0.004
   foot.landingRotation.copy(rotation)
   foot.elapsed = 0
   motion.next = index === 0 ? 1 : 0

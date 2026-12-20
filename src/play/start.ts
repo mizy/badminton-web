@@ -39,6 +39,7 @@ export function startGame(): () => void {
   let audio: AudioContext | null = null
   let animation = 0
   let recordingBusy = false
+  let lastIdleRender = 0
   const updates = connectAutoUpdate(() => !active && !recorder.isRecording() && !recordingBusy)
   // 打击感：命中重杀 / 丢分时抖一下画布（transform 只动 canvas，录像取样不受影响）。
   let shakePower = 0
@@ -227,6 +228,10 @@ export function startGame(): () => void {
     } else {
       view.lastTime = now
       view.accumulator = 0
+      // The menu keeps one softly blurred court render behind the panel. Do
+      // not spend a full 3D frame budget on an inactive session.
+      if (now - lastIdleRender < 200) return
+      lastIdleRender = now
     }
     syncFrameView(now, state, view, objects, prediction)
     objects.arena.update(now / 1000, active ? state.rallyHits : 0)
@@ -235,7 +240,7 @@ export function startGame(): () => void {
     objects.renderer.render(scene, objects.camera)
     if (recorder.isRecording()) {
       const text = (id: string) => document.getElementById(id)?.textContent ?? ''
-      recorder.updateHud({ scoreText: text('score-overlay'), setText: text('set-overlay'), rallyText: text('rally-overlay'), statusText: text('status'), controlsText: touchDevice ? '左摇杆移动 · 短按球路键直接打 · 按住拖动瞄准' : 'WASD 移动 · J 挥拍 · 1–6 球路' })
+      recorder.updateHud({ scoreText: text('score-overlay'), setText: text('set-overlay'), rallyText: text('rally-overlay'), statusText: text('status'), controlsText: touchDevice ? '左摇杆移动 · 短按方向键击球 · 按住拖动瞄准' : 'WASD 移动 · J/K/L 选择方向 · 松开击球' })
       recorder.composite(objects.renderer.domElement)
     }
   }
@@ -284,7 +289,9 @@ export function startGame(): () => void {
 function createPlayObjects(scene: THREE.Scene): PlayStartObjects {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setSize(window.innerWidth, window.innerHeight)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+  // Keep the 3D court responsive on high-DPI displays. The game still renders
+  // at native CSS size while avoiding a disproportionate GPU cost during play.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.18

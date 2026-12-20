@@ -186,7 +186,7 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
         <ol class="play-shots" data-ui="shots" aria-label="J 高远或挑球；K 平抽；L 下压"></ol>
         <div class="play-contact-window" data-ui="contact-window" hidden><strong>接球时机</strong><span data-ui="legal-shots">等待发球</span><small>可提前准备球路 · 接球圈指示站位</small></div>
         <div class="play-key-hints" aria-label="键盘操作">
-          <span><kbd>W A S D</kbd> 移动</span><span><kbd>J K I L</kbd> 直接发球</span><span><kbd>Space</kbd> 起跳</span><span><kbd>Q</kbd> 蹬转</span><span>击球按住蓄力 · <kbd>WASD</kbd> 定方向 · 松开出拍</span><span><kbd>Esc</kbd> 暂停</span>
+          <span><kbd>W A S D</kbd> 移动</span><span><kbd>J K L</kbd> 击球 / 发球</span><span><kbd>Space</kbd> 起跳 / 发球</span><span><kbd>Q</kbd> 蹬转</span><span>击球按住蓄力 · <kbd>WASD</kbd> 定方向 · 松开出拍</span><span><kbd>Esc</kbd> 暂停</span>
           <span><kbd>Space</kbd> → <kbd>L</kbd> 跳杀</span><span><kbd>Q</kbd> → <kbd>L</kbd> 蹬转杀</span><span><kbd>Shift + J</kbd> 滑板高远</span><span><kbd>Shift + K</kbd> 切削吊球</span>
         </div>
       </footer>
@@ -725,8 +725,8 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
       : state.phase === 'set_end' ? '本局结束'
       : point ? `${state.phase === 'idle' ? '上一分：' : ''}${point}`
       : state.phase === 'idle' ? (state.controls[0] === 'ai' ? `${names[serving]}准备发球`
-        : serving !== 0 ? `准备接发 · ${names[serving]}即将发球`
-          : touch ? '站进发球区 · 按方向键选择发球' : '站进发球区 · J 高远 / K 平射 / L 小球 直接发球')
+          : serving !== 0 ? `准备接发 · ${names[serving]}即将发球`
+          : touch ? '站进发球区 · 按方向键选择发球' : '站进发球区 · J 高远 / K 平抽 / L 下压 直接发球')
       : state.controls[0] === 'ai' ? `AI 正在对拉 · 本回合 ${state.rallyHits} 拍`
         : touch ? '按方向键击球 · 按住蓄力、拖动瞄准' : 'J 高远 / K 平抽 / L 下压 · 按住蓄力，松开击球')
     text(feedback, player?.feedback || (touch ? '先到位再起跳，落地要恢复。' : '先到位再起跳，空中不能二次起跳，落地要恢复。'))

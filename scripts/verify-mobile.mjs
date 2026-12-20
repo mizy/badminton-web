@@ -21,7 +21,7 @@ try {
     }, true))
     assert.equal(await page.$$eval('#play-persona', nodes => nodes.length), 1)
     assert.equal(await page.$eval('#play-persona', node => node.options.length > 0), true)
-    assert.equal(await page.$eval('[data-ui="touch-controls"]', node => node.textContent.includes('拖动不切换球路')), true)
+    assert.equal(await page.$eval('[data-ui="touch-controls"]', node => node.textContent.includes('拖动调整落点')), true)
     if (width < height) {
       assert.equal(await page.$eval('[data-ui="start-match"]', node => node.getBoundingClientRect().bottom < innerHeight), true, `${name}: start buttons must be visible`)
     }
@@ -29,43 +29,32 @@ try {
     await page.screenshot({ path: `.workbuddy/mobile-pwa/after-${name}-menu.png` })
     await page.select('#play-difficulty', 'easy')
     await page.click('[data-ui="start-training"]')
-    assert.deepEqual(await page.$$eval('[data-touch="shot"]', nodes => nodes.filter(node => !node.closest('[hidden]')).map(node => node.dataset.shot)), ['CLEAR', 'SMASH', 'LIFT'])
-    await page.click('[data-ui="more-shots"]')
-    assert.equal(await page.$eval('[data-ui="extra-shots"]', node => node.hidden), false)
-    assert.deepEqual(await page.$$eval('[data-touch="shot"]', nodes => nodes.filter(node => !node.closest('[hidden]')).map(node => node.dataset.shot)), ['DROP', 'DRIVE', 'NET_DROP'])
-    const controls = await page.evaluate(() => [...document.querySelectorAll('[data-touch="shot"], [data-touch="jump"], [data-touch="action"], [data-ui="more-shots"]')].filter(node => !node.closest('[hidden]')).map(node => {
+    assert.deepEqual(await page.$$eval('[data-touch="shot"]', nodes => nodes.filter(node => !node.closest('[hidden]')).map(node => node.dataset.direction)), ['up', 'down', 'flat'])
+    const controls = await page.evaluate(() => [...document.querySelectorAll('[data-touch="shot"], [data-touch="jump"], [data-touch="action"]')].filter(node => !node.closest('[hidden]')).map(node => {
       const r = node.getBoundingClientRect()
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      return { shot: node.dataset.shot ?? node.dataset.touch, size: Math.min(r.width, r.height), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, reachable: !!top && node.contains(top) }
+      return { control: node.dataset.direction ?? node.dataset.touch, size: Math.min(r.width, r.height), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, reachable: !!top && node.contains(top) }
     }))
     for (const control of controls) {
       assert.ok(control.inside && control.reachable && control.size >= 44, `${name}: ${JSON.stringify(control)}`)
     }
     await page.screenshot({ path: `.workbuddy/mobile-pwa/after-${name}-more.png` })
-    await page.click('[data-ui="more-shots"]')
     const center = async selector => page.$eval(selector, node => {
       const r = node.getBoundingClientRect()
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
     })
     const stickCenter = await center('[data-touch="stick"]')
     // Every visible shot can reach full right aim without reaching the screen edge.
-    for (const type of ['CLEAR', 'SMASH', 'LIFT']) {
-      const point = await center(`[data-shot="${type}"][data-touch="shot"]`)
-      assert.ok(point.x + 72 <= width - 24, `${name}: ${type} needs right-drag room`)
+    for (const direction of ['up', 'down', 'flat']) {
+      const point = await center(`[data-direction="${direction}"][data-touch="shot"]`)
+      assert.ok(point.x + 72 <= width - 24, `${name}: ${direction} needs right-drag room`)
       const aiming = await page.touchscreen.touchStart(point.x, point.y)
       await aiming.move(point.x + 72, point.y)
-      await page.waitForFunction(type => Number(document.querySelector(`[data-touch="shot"][data-shot="${type}"]`).dataset.lateral) === 1, { timeout: 5000 }, type)
+      await page.waitForFunction(direction => Number(document.querySelector(`[data-touch="shot"][data-direction="${direction}"]`).dataset.lateral) === 1, { timeout: 5000 }, direction)
       await aiming.end()
       await page.click('[data-touch="action"]')
       await page.click('[data-ui="restart"]')
     }
-    await page.click('[data-ui="more-shots"]')
-    const extraPoint = await center('[data-shot="DROP"][data-touch="shot"]')
-    await page.touchscreen.tap(extraPoint.x, extraPoint.y)
-    assert.equal(await page.$eval('[data-ui="extra-shots"]', node => node.hidden), true)
-    assert.equal(await page.evaluate(() => window.__badminton__.getState().players[0].selectedShot), 'DROP')
-    await page.click('[data-touch="action"]')
-    await page.click('[data-ui="restart"]')
     const origin = { x: Math.round(width * 0.2), y: height - 140 }
     const drag = await page.touchscreen.touchStart(origin.x, origin.y)
     const baseDown = await center('[data-touch="stick"]')
@@ -103,11 +92,11 @@ try {
     const stick = await page.touchscreen.touchStart(stickCenter.x, stickCenter.y)
     await stick.move(stickCenter.x, stickCenter.y - 8)
     await page.waitForFunction(() => window.__badminton__.getState().players[0].movement.targetDir.x > 0)
-    const shotCenter = await center('[data-shot="CLEAR"][data-touch="shot"]')
+    const shotCenter = await center('[data-direction="up"][data-touch="shot"]')
     const shot = await page.touchscreen.touchStart(shotCenter.x, shotCenter.y)
-    assert.equal(await page.$eval('[data-shot="CLEAR"][data-touch="shot"]', node => node.dataset.aiming), 'true')
+    assert.equal(await page.$eval('[data-direction="up"][data-touch="shot"]', node => node.dataset.aiming), 'true')
     await shot.move(shotCenter.x + 32, shotCenter.y - 24)
-    await page.waitForFunction(() => Number(document.querySelector('[data-shot="CLEAR"][data-touch="shot"]').dataset.lateral) > 0, { timeout: 5000 })
+    await page.waitForFunction(() => Number(document.querySelector('[data-direction="up"][data-touch="shot"]').dataset.lateral) > 0, { timeout: 5000 })
     assert.equal(await page.$eval('[data-touch="stick"]', node => node.dataset.active), 'true')
     // 站稳再发球，保持左手接触以验证双指独立释放；避免等待浏览器帧时走出发球区。
     await stick.move(stickCenter.x, stickCenter.y)
@@ -117,7 +106,7 @@ try {
     await stick.end()
     assert.deepEqual(await page.evaluate(() => window.__badminton__.getState().players[0].movement.targetDir), { x: 0, z: 0 })
     assert.equal(await page.$eval('[data-touch="stick"]', node => node.dataset.active), undefined)
-    assert.equal(await page.$eval('[data-shot="CLEAR"][data-touch="shot"]', node => node.dataset.aiming), undefined)
+    assert.equal(await page.$eval('[data-direction="up"][data-touch="shot"]', node => node.dataset.aiming), undefined)
     await page.screenshot({ path: `.workbuddy/mobile-pwa/after-${name}-play.png` })
     const pause = await center('[data-touch="action"]')
     await page.touchscreen.tap(pause.x, pause.y)

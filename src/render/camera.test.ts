@@ -97,6 +97,18 @@ describe('updateCamera framing stability', () => {
     expect(() => updateCamera(camera, [3, 1, 2], 1)).not.toThrow()
   })
 
+  it('does not rebuild the projection matrix while the viewport and mode stay unchanged', () => {
+    const camera = createGameCamera()
+    const projection = vi.spyOn(camera, 'updateProjectionMatrix')
+    updateCamera(camera, undefined, 0, undefined, 1 / 60)
+    updateCamera(camera, undefined, 0, [3, 2, 1], 1 / 60)
+    expect(projection).not.toHaveBeenCalled()
+
+    camera.aspect = 1
+    updateCamera(camera, undefined, 0, undefined, 1 / 60)
+    expect(projection).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the portrait camera near the landscape distance instead of backing off the whole court', () => {
     const portrait = new THREE.PerspectiveCamera(50, 393 / 852, 0.1, 200)
     const landscape = new THREE.PerspectiveCamera(50, 852 / 393, 0.1, 200)

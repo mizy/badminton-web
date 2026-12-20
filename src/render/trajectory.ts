@@ -15,6 +15,8 @@ export interface TrailSystem {
 
 export function createTrailSystem(scene: THREE.Scene): TrailSystem {
   const positions: number[] = []
+  const lastPosition = new THREE.Vector3()
+  let hasLastPosition = false
 
   const lineMat = new THREE.LineBasicMaterial({
     blending: THREE.AdditiveBlending,
@@ -109,6 +111,13 @@ export function createTrailSystem(scene: THREE.Scene): TrailSystem {
 
   return {
     update(pos: [number, number, number]) {
+      const next = new THREE.Vector3(pos[0], pos[1], pos[2])
+      // Rebuilding four GPU buffers on every render frame creates avoidable
+      // garbage while the shuttle is near the apex. Keep the trail responsive
+      // at rally speed and skip sub-centimetre visual samples.
+      if (hasLastPosition && next.distanceToSquared(lastPosition) < 0.0009) return
+      lastPosition.copy(next)
+      hasLastPosition = true
       positions.push(pos[0], pos[1], pos[2])
       while (positions.length > MAX_POINTS * 3) {
         positions.splice(0, 3)
@@ -117,6 +126,7 @@ export function createTrailSystem(scene: THREE.Scene): TrailSystem {
     },
     reset() {
       positions.length = 0
+      hasLastPosition = false
       updateGeometry()
     },
     setVisible(v: boolean) {

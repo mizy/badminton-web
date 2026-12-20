@@ -100,7 +100,7 @@ export function bindHumanoidModel(rig: PlayerSkeleton, model: THREE.Group, clips
     shoe.limb.end.node.add(shoe.object)
   }
   const animateLegs = createLegAnimation(rig, clips, legs)
-  const animateVideo = createVideoAnimation(rig.group, model, clips)
+  const animateVideo = createVideoAnimation(model, clips)
   return (player, elapsed, captureGrip) => {
     rig.group.updateWorldMatrix(true, true)
     const facing = rig.group.getWorldQuaternion(new THREE.Quaternion())

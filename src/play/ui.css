@@ -511,3 +511,122 @@
   .play-shots li[data-selected="true"], .play-ui button[aria-pressed="true"] { outline: 2px solid Highlight; }
   .play-ui button:focus-visible, .play-ui select:focus-visible { outline-color: Highlight; }
 }
+
+/* 2026 gameplay pass. Keep the court readable and turn the interface into a
+   light broadcast layer instead of a collection of opaque panels. */
+.play-ui {
+  --play-deep: #071526;
+  --play-green: #102a43;
+  --play-paper: #f5f8ff;
+  --play-muted: #a6b8cf;
+  --play-lemon: #8ce9dd;
+  --play-line: rgb(220 235 255 / 18%);
+}
+.play-vignette {
+  background: radial-gradient(110% 92% at 50% 42%, transparent 63%, rgb(3 9 19 / 52%) 100%);
+  pointer-events: none;
+}
+.play-scoreboard {
+  width: 316px;
+  padding: 8px 18px 10px;
+  border: 1px solid rgb(220 235 255 / 16%);
+  border-top: 2px solid var(--play-home);
+  border-radius: 0 0 16px 16px;
+  background: linear-gradient(180deg, rgb(7 21 38 / 78%), rgb(7 21 38 / 58%));
+  box-shadow: 0 14px 34px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  backdrop-filter: blur(14px);
+}
+.play-scoreboard .play-eyebrow { font-size: 9px; letter-spacing: .16em; }
+.play-score { height: 48px; gap: 18px; }
+.play-score strong { font-size: 42px; }
+.play-score-meta { margin-top: 4px; padding-top: 5px; }
+.play-tools { top: 18px; right: 20px; gap: 6px; }
+.play-tools button {
+  min-height: 34px;
+  border-radius: 10px;
+  background: rgb(7 21 38 / 64%);
+  backdrop-filter: blur(10px);
+}
+.play-training {
+  top: 142px;
+  left: 20px;
+  width: 208px;
+  padding: 13px 13px 11px;
+  border: 1px solid rgb(220 235 255 / 13%);
+  border-left: 2px solid var(--play-lemon);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgb(7 21 38 / 78%), rgb(7 21 38 / 48%));
+  box-shadow: 0 12px 28px rgb(0 0 0 / 22%);
+  backdrop-filter: blur(12px);
+}
+.play-training h2 { font-size: 14px; }
+.play-tasks li { padding: 6px 0; }
+.play-console {
+  bottom: 0;
+  width: min(1180px, calc(100% - 40px));
+  padding: 16px 18px 15px;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(180deg, transparent 0%, rgb(5 16 29 / 28%) 22%, rgb(5 16 29 / 76%) 100%);
+  backdrop-filter: none;
+}
+.play-feedback strong { font-size: 13px; }
+.play-feedback > span { font-size: 10px; }
+.play-shots { width: min(100%, 650px); gap: 7px; }
+.play-shots li {
+  min-height: 50px;
+  border: 1px solid rgb(220 235 255 / 16%);
+  border-radius: 12px;
+  background: rgb(7 21 38 / 70%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), 0 8px 18px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(10px);
+}
+.play-shots li[data-available="true"] { border-color: color-mix(in srgb, var(--shot-accent, var(--play-lemon)) 70%, transparent); }
+.play-shots li[data-selected="true"] { border-radius: 12px; box-shadow: 0 0 18px color-mix(in srgb, var(--shot-accent, var(--play-lemon)) 28%, transparent); }
+.play-contact-window { padding: 4px 10px; }
+.play-key-hints { font-size: 9px; opacity: .78; }
+
+.play-modal-layer {
+  padding: 20px;
+  background: rgb(4 12 24 / 66%);
+  backdrop-filter: blur(9px);
+}
+.play-menu {
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  border: 1px solid rgb(220 235 255 / 18%);
+  border-top: 3px solid var(--play-lemon);
+  border-radius: 18px;
+  background: linear-gradient(120deg, rgb(11 31 52 / 94%), rgb(6 16 30 / 97%));
+  box-shadow: 0 30px 100px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 7%);
+}
+.play-menu-masthead { margin: 0 30px; padding: 15px 0; }
+.play-menu-grid { gap: 30px; padding: 25px 30px 23px; }
+.play-editorial h1 { margin: 18px 0 15px; font-size: clamp(42px, 4.2vw, 60px); }
+.play-editorial-note { padding: 10px 12px; border: 1px solid rgb(140 233 221 / 18%); border-radius: 10px; background: rgb(140 233 221 / 5%); }
+.play-setup { padding: 17px; border: 1px solid rgb(220 235 255 / 12%); border-radius: 14px; background: rgb(4 15 28 / 34%); }
+.play-section-heading { margin-bottom: 13px; }
+.play-option-notes,
+.play-persona-note,
+.play-equipment-note #play-equipment-disclaimer { display: none; }
+.play-equipment-note { margin-top: 8px; line-height: 1.5; }
+.play-mode-actions { gap: 8px; margin-top: 16px; }
+.play-mode-button { border-radius: 12px; }
+.play-menu-footer { margin: 0 30px; padding: 12px 0; }
+
+@media (max-width: 800px) {
+  .play-scoreboard { width: 290px; }
+  .play-training { width: 182px; }
+  .play-console { width: calc(100% - 24px); }
+}
+
+@media (max-width: 600px) {
+  .play-modal-layer { padding: 10px; }
+  .play-menu { max-height: calc(100vh - 20px); border-radius: 14px; }
+  .play-menu-masthead { margin: 0 17px; }
+  .play-menu-grid { gap: 16px; padding: 18px 17px; }
+  .play-editorial h1 { font-size: 38px; }
+  .play-setup { padding: 13px; }
+  .play-option-notes { min-height: 34px; }
+  .play-menu-footer { margin: 0 17px; }
+}

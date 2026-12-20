@@ -126,7 +126,7 @@ export function resolveDirectionalShot(player: PlayerState, contact: Vec3, power
       && (power >= 0.6 || Math.abs(contact[0]) <= 3)) return 'SMASH'
     return !gentle && height <= 1.85 ? 'DRIVE' : nearNet && height < 1.65 ? 'NET_DROP' : 'DROP'
   }
-  if (nearNet && gentle && height < 1.65) return 'NET_DROP'
   if (direction === 'flat') return 'DRIVE'
+  if (nearNet && gentle && height < 1.65) return 'NET_DROP'
   return gentle ? 'DROP' : 'CLEAR'
 }
