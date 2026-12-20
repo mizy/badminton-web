@@ -1,4 +1,4 @@
-import { createRenderer } from 'mz-3d-viewer/renderer'
+import { createRenderer } from '@mizy/mz-3d-viewer/renderer'
 import * as THREE from 'three'
 import type { WebGPURenderer } from 'three/webgpu'
 

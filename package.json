@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
-    "mz-3d-viewer": "file:../mz-3d-viewer",
+    "@mizy/mz-3d-viewer": "1.7.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
