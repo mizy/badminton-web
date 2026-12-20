@@ -126,6 +126,16 @@ describe('movement dynamics', () => {
     expect(advance(approaching, 0.4).movement.footwork).toBe('lunge')
   })
 
+  it.each([0, 1] as const)('recognizes a diagonal rear-court Malay step on side %s', side => {
+    const forward = side === 0 ? -1 : 1
+    const lateral = side === 0 ? 1 : -1
+    const player = moving(forward, lateral, side)
+    player.pos = [side === 0 ? -5.7 : 5.7, 0, side === 0 ? 0.8 : -0.8]
+    const movingRear = advance(player, 0.32)
+    expect(movingRear.movement.footwork).toBe('malay')
+    expect(movingRear.movement.footworkPoint?.startsWith('back')).toBe(true)
+  })
+
   it('is symmetric for human/AI sides and does not use loadout as a movement bonus', () => {
     const home = advance(moving(1, 0.4), 0.5)
     const away = advance(moving(-1, -0.4, 1), 0.5)
@@ -163,7 +173,7 @@ describe('movement dynamics', () => {
     const backLeft = { ...moving(-1, -1), pos: [-6.4, 0, -1.4] as [number, number, number] }
     expect(advance(backLeft, 0.1).movement.footworkPoint).toBe('back-left')
     const backLeftRun = advance({ ...backLeft, pos: [-5.8, 0, -0.8] as [number, number, number] }, 0.35)
-    expect(backLeftRun.movement.footwork).toBe('cross')
+    expect(backLeftRun.movement.footwork).toBe('malay')
     expect(backLeftRun.movement.footworkPoint).toBe('back-left')
     expect(advance(moving(-1), 0.5).movement.footwork).toBe('retreat')
     const stopped = { ...midRight, movement: { ...midRight.movement, targetDir: { x: 0, z: 0 } } }

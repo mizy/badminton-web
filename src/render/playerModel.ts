@@ -20,7 +20,7 @@ interface ModelLimb {
   source: Limb
 }
 
-const TORSO_CENTERING = 0.23
+const TORSO_CENTERING = 0.42
 
 /** @entry Captures the skin's rest axes once; returns its per-frame pose consumer. */
 export function bindHumanoidModel(rig: PlayerSkeleton, model: THREE.Group, clips: THREE.AnimationClip[] = []): (player?: PlayerState, elapsed?: number, captureGrip?: PlayerState['grip']) => void {

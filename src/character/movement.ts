@@ -104,11 +104,15 @@ export function updateMovement(
     if (desiredReadiness === 1 && readiness > 0.999) readiness = 1
 
     const zone = hasInput ? classifyFootworkPoint({ x, z }, movement.targetDir, player.side) : null
+    const diagonalRearStep = zone?.startsWith('back') && forward < -0.25
+      && Math.abs(nz) > 0.3 && speed > 0.1
     if (recoveringSwing || settling || (!hasInput && readiness < 0.94)) footwork = 'recover'
     else if (!hasInput && speed < 0.1) footwork = 'ready'
+    else if (diagonalRearStep) footwork = 'malay'
     else if (hasInput && speed < maxSpeed * 0.45 && speed < desiredSpeed - 0.1) footwork = 'start'
-    // 后场左右角斜退用交叉步；只有接近直线的后退才归为退步。
-    else if (forward < -0.25 && !(zone?.startsWith('back') && Math.abs(nz) > 0.3)) footwork = 'retreat'
+    // 马来步是后场斜退的连续交叉回撤。只有接近直线的后退才归为退步，
+    // 斜退一旦进入有效速度就保持这个技术状态，方便动作和反馈连续呈现。
+    else if (forward < -0.25) footwork = 'retreat'
     else if (zone?.startsWith('front')) footwork = 'lunge'
     else if (speedRatio > 0.65) footwork = 'cross'
     else footwork = 'chasse'

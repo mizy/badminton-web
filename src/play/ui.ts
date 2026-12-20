@@ -33,7 +33,7 @@ interface PlayCallbacks {
 }
 
 const FOOTWORK: Record<Footwork, string> = {
-  ready: '准备', start: '启动', chasse: '并步', cross: '交叉步',
+  ready: '准备', start: '启动', chasse: '并步', cross: '交叉步', malay: '马来步',
   lunge: '跨步', retreat: '后退', recover: '回位',
 }
 const FOOTWORK_POINT: Record<FootworkPoint, string> = {
@@ -44,7 +44,7 @@ const FOOTWORK_POINT: Record<FootworkPoint, string> = {
 const BODY_PHASE: Record<BodyState['phase'], string> = {
   grounded: '站稳', loading: '蓄力', airborne: '腾空', landing: '落地恢复',
 }
-const BODY_ACTION: Record<NonNullable<BodyState['action']>, string> = { jump: '起跳', scissor: '蹬转' }
+const BODY_ACTION: Record<NonNullable<BodyState['action']>, string> = { jump: '起跳', scissor: '蹬转', china_jump: '中国跳' }
 const SHOT_CONTROLS: Record<ShotType, { key: string; condition: string }> = {
   CLEAR: { key: 'J', condition: '高点 / 中高力度' },
   DROP: { key: 'L', condition: '下压 / 轻力度' },
@@ -205,8 +205,8 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
         <ol class="play-shots" data-ui="shots" aria-label="J 高远或挑球；K 平抽；L 下压"></ol>
         <div class="play-contact-window" data-ui="contact-window" hidden><strong>接球时机</strong><span data-ui="legal-shots">等待发球</span><small>可提前准备球路 · 接球圈指示站位</small></div>
         <div class="play-key-hints" aria-label="键盘操作">
-          <span><kbd>W A S D</kbd> 移动</span><span><kbd>J K L</kbd> 击球 / 发球</span><span><kbd>Space</kbd> 起跳 / 发球</span><span><kbd>Q</kbd> 蹬转</span><span>击球按住蓄力 · <kbd>WASD</kbd> 定方向 · 松开出拍</span><span><kbd>Esc</kbd> 暂停</span>
-          <span><kbd>Space</kbd> → <kbd>L</kbd> 跳杀</span><span><kbd>Q</kbd> → <kbd>L</kbd> 蹬转杀</span><span><kbd>Shift + J</kbd> 滑板高远</span><span><kbd>Shift + K</kbd> 切削吊球</span>
+          <span><kbd>W A S D</kbd> 移动</span><span><kbd>J K L</kbd> 击球 / 发球</span><span><kbd>Space</kbd> 起跳 / 发球</span><span><kbd>Q</kbd> 中国跳</span><span>击球按住蓄力 · <kbd>WASD</kbd> 定方向 · 松开出拍</span><span><kbd>Esc</kbd> 暂停</span>
+          <span><kbd>Space</kbd> → <kbd>L</kbd> 跳杀</span><span><kbd>Q</kbd> → <kbd>L</kbd> 中国跳杀</span><span><kbd>Shift + J</kbd> 滑板高远</span><span><kbd>Shift + K</kbd> 切削吊球</span>
         </div>
       </footer>
       <p class="play-mobile-hint">小窗口建议横屏或全屏游玩；键盘操作不受影响。</p>
@@ -226,7 +226,7 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
           <div class="play-touch-charge" data-ui="touch-charge"></div>
           <span class="play-touch-readout" data-ui="touch-aim-readout" aria-hidden="true">按住拖动瞄准</span>
           <div class="play-touch-actions">
-            <button type="button" class="play-touch-jump" data-touch="jump" aria-label="起跳，按住不放是蹬转">起跳<small>按住蹬转</small></button>
+            <button type="button" class="play-touch-jump" data-touch="jump" aria-label="起跳，按住不放是中国跳">起跳<small>按住中国跳</small></button>
             <div class="play-touch-shots" data-touch="shots" data-ui="touch-shots" role="group"
               aria-label="上挑或高远、下压、平抽；按住蓄力，拖动调落点，松手击球">
             </div>
@@ -268,11 +268,11 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
           </div>
         </div>
         <footer class="play-menu-footer">
-          <div class="play-menu-controls" data-ui="keyboard-controls"><span><kbd>WASD</kbd> 移动 <kbd>Space</kbd> 起跳 <kbd>Q</kbd> 蹬转</span><span>击球：<kbd>J</kbd> 高远 / 挑球 <kbd>K</kbd> 平抽 <kbd>L</kbd> 下压</span><span>按住蓄力，松开击球；<kbd>WASD</kbd> 调落点 · <kbd>Space → L</kbd> 跳杀 <kbd>Q → L</kbd> 蹬转杀</span></div>
+          <div class="play-menu-controls" data-ui="keyboard-controls"><span><kbd>WASD</kbd> 移动 <kbd>Space</kbd> 起跳 <kbd>Q</kbd> 中国跳</span><span>击球：<kbd>J</kbd> 高远 / 挑球 <kbd>K</kbd> 平抽 <kbd>L</kbd> 下压</span><span>按住蓄力，松开击球；<kbd>WASD</kbd> 调落点 · <kbd>Space → L</kbd> 跳杀 <kbd>Q → L</kbd> 中国跳杀</span></div>
           <p class="play-keyboard-note">力度与击球点会自动选择高远、挑球、放网、吊球或杀球；左右拖动调整落点。</p>
           <p class="play-keyboard-note">金色接球圈是杀球机会；移动到位后按 L，Space 起跳可提高击球点。支持键盘和触屏。</p>
           <div class="play-touch-controls" data-ui="touch-controls">
-            <span>左下区域滑动移动：轻推慢走、推满冲刺，松手回位</span><span>右侧上挑 / 高远、下压、平抽三个方向</span><span>按住蓄力，拖动调整落点，松手击球</span><span>起跳键：轻点起跳 / 发球，长按蹬转；右上角暂停</span>
+            <span>左下区域滑动移动：轻推慢走、推满冲刺，松手回位</span><span>右侧上挑 / 高远、下压、平抽三个方向</span><span>按住蓄力，拖动调整落点，松手击球</span><span>起跳键：轻点起跳 / 发球，长按中国跳；右上角暂停</span>
           </div>
         </footer>
       </section>

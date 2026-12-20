@@ -49,6 +49,12 @@ describe('player ownership and service', () => {
 })
 
 describe('body and stroke combinations', () => {
+  it('routes the Q body input to the named China jump action', () => {
+    const state = gameReducer({ ...session(), phase: 'playing' }, { type: 'SCISSOR_STEP', playerIndex: 0 })
+    expect(state.players[0]?.body.action).toBe('china_jump')
+    expect(state.players[0]?.body.phase).toBe('loading')
+  })
+
   it('uses Space for service only when idle, and jumping during a rally', () => {
     const served = gameReducer(session(), { type: 'SERVE_OR_JUMP', playerIndex: 0 })
     expect(served.rallyId).toBe(1)

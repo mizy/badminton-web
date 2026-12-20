@@ -71,7 +71,7 @@ const meta: Meta<{ motion: MotionDemo; modelUrl: string; modelTextureUrl: string
           if (i === 0 && motion === 'sixPoints') {
             const point = player.movement.footworkPoint
             const depth = point?.startsWith('front') ? '前场' : point?.startsWith('back') ? '后场' : '中场'
-            const step = { ready: '准备', start: '分腿启动', chasse: '并步', cross: '交叉步', lunge: '跨步到位', retreat: '退步', recover: '蹬地回位' }[player.movement.footwork]
+            const step = { ready: '准备', start: '分腿启动', chasse: '并步', cross: '交叉步', malay: '马来步', lunge: '跨步到位', retreat: '退步', recover: '蹬地回位' }[player.movement.footwork]
             legend.textContent = `六点步法 · ${point ? depth + (point.endsWith('left') ? '左侧' : '右侧') : '中心'} · ${step}`
           }
         }

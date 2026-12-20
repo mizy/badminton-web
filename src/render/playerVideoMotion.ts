@@ -65,7 +65,11 @@ export function createVideoAnimation(model: THREE.Group, clips: THREE.AnimationC
   // world-space owner and visible skin/source divergence.
   const samples: { node: THREE.Object3D; sample: THREE.Object3D }[] = []
   hips.traverse(node => {
-    if (node instanceof THREE.Bone && /^(Spine[12]?|Neck|Head|(?:Left|Right)(?:Shoulder|Arm|ForeArm|Hand))$/.test(node.name)) {
+    // Spine / neck / head remain owned by the procedural badminton stance.
+    // The source clips contain camera-facing torso sway which is useful for a
+    // generic locomotion demo, but it makes a reachable contact look like the
+    // player is falling sideways when layered over a planted badminton pose.
+    if (node instanceof THREE.Bone && /^(?:Left|Right)(?:Shoulder|Arm|ForeArm|Hand)$/.test(node.name)) {
       samples.push({ node, sample: pose.getObjectByName(node.name)! })
     }
   })
@@ -98,7 +102,6 @@ export function createVideoAnimation(model: THREE.Group, clips: THREE.AnimationC
     const freeArm = player.swing.phase === 'ready'
     for (const { node, sample } of samples) {
       if (freeArm) node.quaternion.slerp(sample.quaternion, weight)
-      if (freeArm && /^Spine/.test(node.name)) node.position.copy(sample.position)
     }
     model.updateWorldMatrix(true, true)
     // The binding's upper-body contact solve follows these changed hips/legs.

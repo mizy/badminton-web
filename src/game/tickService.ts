@@ -198,7 +198,7 @@ function contactPlayers(state: GameState): GameState {
       : quality < 0.5 ? '被动回球'
       : '干净触球'
     const bodyShot = technique === 'SMASH' && player.body.phase === 'airborne'
-      ? player.body.action === 'scissor' ? '蹬转杀' : '跳杀' : SHOT_NAMES[technique]
+      ? player.body.action === 'china_jump' ? '中国跳杀' : player.body.action === 'scissor' ? '蹬转杀' : '跳杀' : SHOT_NAMES[technique]
     const shotName = player.swing.slice ? `${technique === 'CLEAR' ? '滑板' : '切削'}${bodyShot}` : bodyShot
     const contacted: PlayerState = {
       ...player, selectedShot: technique, contactPose: racket, contactQuality: quality, rhythm, feedback: `${shotName} · ${feedback}`,

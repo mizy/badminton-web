@@ -18,7 +18,16 @@ import { createFootwork, updateFootwork, type FootworkMotion } from './playerFoo
 const UP = new THREE.Vector3(0, 1, 0)
 const RIGHT_SHOULDER = new THREE.Vector3(-SHOULDER_HALF_WIDTH, SHOULDER_HEIGHT, 0.04)
 const SWING_DURATION = 0.16
-const SIDE_ON_YAW = 0.18
+// The camera looks along the court. A neutral badminton ready stance therefore
+// needs a visible quarter turn already, otherwise a real side-on preparation
+// reads front-facing in the game view.
+const SIDE_ON_YAW = 0.45
+
+function bodyActionTiming(action: PlayerState['body']['action']): { load: number; air: number; land: number; turn: number } {
+  if (action === 'china_jump') return { load: 0.065, air: 0.48, land: 0.2, turn: 0.72 }
+  if (action === 'scissor') return { load: 0.075, air: 0.43, land: 0.18, turn: 0.5 }
+  return { load: 0.1, air: 0.43, land: 0.24, turn: 0.5 }
+}
 
 interface ArmPose {
   grip: THREE.Vector3
@@ -127,8 +136,9 @@ function applyArmPose(rig: PlayerMotion, pose: ArmPose, backhand = false): void 
 }
 
 function bodyCrouch(player: PlayerState, speed: number): number {
-  if (player.body.phase === 'loading') return 0.12 * smooth(player.body.elapsed / (player.body.action === 'scissor' ? 0.075 : 0.1))
-  if (player.body.phase === 'landing') return 0.12 * (1 - smooth(player.body.elapsed / (player.body.action === 'scissor' ? 0.18 : 0.24)))
+  const timing = bodyActionTiming(player.body.action)
+  if (player.body.phase === 'loading') return 0.12 * smooth(player.body.elapsed / timing.load)
+  if (player.body.phase === 'landing') return 0.12 * (1 - smooth(player.body.elapsed / timing.land))
   if (player.body.phase === 'airborne') return 0
   const base = Math.min(speed / 5, 1) * 0.12 + (player.movement.footwork === 'start' ? 0.035 : 0)
   const depth = player.movement.footworkPoint?.split('-')[0]
@@ -184,10 +194,11 @@ export function updatePlayerMotion(rig: PlayerMotion, player: PlayerState, elaps
   const crouch = newContact ? 0 : THREE.MathUtils.lerp(-rig.body.position.y,
     bodyCrouch(player, speed) * smooth(contactAge / 0.12), blend)
   let turn = 0
-  if (player.body.action === 'scissor') {
-    if (player.body.phase === 'loading') turn = -0.5 * smooth(player.body.elapsed / 0.075)
-    if (player.body.phase === 'airborne') turn = -0.5 + smooth(player.body.elapsed / 0.43)
-    if (player.body.phase === 'landing') turn = 0.5 * (1 - smooth(player.body.elapsed / 0.18))
+  if (player.body.action === 'scissor' || player.body.action === 'china_jump') {
+    const actionTiming = bodyActionTiming(player.body.action)
+    if (player.body.phase === 'loading') turn = -actionTiming.turn * smooth(player.body.elapsed / actionTiming.load)
+    if (player.body.phase === 'airborne') turn = -actionTiming.turn + smooth(player.body.elapsed / actionTiming.air)
+    if (player.body.phase === 'landing') turn = actionTiming.turn * (1 - smooth(player.body.elapsed / actionTiming.land))
   }
   const depth = player.movement.footworkPoint?.split('-')[0]
   const phase = player.swing.phase
@@ -195,34 +206,36 @@ export function updatePlayerMotion(rig: PlayerMotion, player: PlayerState, elaps
     : player.movement.footworkPoint?.endsWith('left') ? 1 : 0
   const gripSide = player.grip === 'backhand' ? 1 : -1
   const postureSide = pointSide || gripSide
-  // 六点步点先决定侧身方向，后场交叉步比中场并步转得更多；引拍继续沿正/反手侧加深。
+  // 六点步点先决定侧身方向。后场马来步需要接近完整侧身，普通后退与中场并步
+  // 保留较小角度，避免球员在每个移动方向都像在做同一个转体动作。
   const windup = phase === 'queued' ? 1 : phase === 'preparing' ? smooth(player.swing.elapsed / timing.preparation)
     : phase === 'swinging' ? 1 - smooth(player.swing.elapsed / SWING_DURATION) : 0
   const shot = phase === 'ready' ? player.selectedShot : player.swing.shot
   const overhead = shot === 'CLEAR' || shot === 'DROP' || shot === 'SMASH'
-  const footworkYaw = depth === 'back' ? 0.72 : depth === 'front' ? 0.38 : depth === 'mid' ? 0.22 : SIDE_ON_YAW
-  const stanceYaw = postureSide * Math.min(0.9, footworkYaw + windup * (overhead && depth !== 'front' ? 0.72 : 0.2))
+  const footworkYaw = player.movement.footwork === 'malay' ? 1.04
+    : depth === 'back' ? 0.9 : depth === 'front' ? 0.48 : depth === 'mid' ? 0.28 : SIDE_ON_YAW
+  const stanceYaw = postureSide * Math.min(1.15, footworkYaw + windup * (overhead && depth !== 'front' ? 0.62 : 0.16))
   // 尚未分类到步点的启动帧，先按横向输入轻转；明确步点后由上面的稳定角度接管。
   const targetLength = Math.hypot(player.movement.targetDir.x, player.movement.targetDir.z)
   const anatomicalLateral = targetLength > 0.01
     ? player.movement.targetDir.z / targetLength * (player.side === 0 ? 1 : -1)
     : 0
   const movementYaw = pointSide === 0 ? -anatomicalLateral * 0.1 : 0
-  const hipYaw = THREE.MathUtils.clamp(turn + stanceYaw + movementYaw, -0.95, 0.95)
+  const hipYaw = THREE.MathUtils.clamp(turn + stanceYaw + movementYaw, -1.15, 1.15)
   // 髋先转、肩后转：引拍逐帧加大分离，出拍时髋先回正、肩带再释放。
   // 各阶段首尾取值相接，躯干只保留可控的髋肩分离，避免模型被拧成麻花。
   const recoveryDuration = Math.max(SWING_DURATION + 1e-6, timing.recovery)
-  let separationAngle = 0.08
-  if (phase === 'queued') separationAngle = 0.2
-  else if (phase === 'preparing') separationAngle = 0.08 + 0.14 * THREE.MathUtils.clamp(player.swing.elapsed / timing.preparation, 0, 1)
-  else if (phase === 'swinging') separationAngle = 0.2 - 0.32 * THREE.MathUtils.clamp(player.swing.elapsed / SWING_DURATION, 0, 1)
-  else if (phase === 'recovery') separationAngle = -0.12 + 0.2 * THREE.MathUtils.clamp((player.swing.elapsed - SWING_DURATION) / (recoveryDuration - SWING_DURATION), 0, 1)
-  const shoulderSeparation = turn * 0.35 + postureSide * separationAngle
+  let separationAngle = 0.05
+  if (phase === 'queued') separationAngle = 0.14
+  else if (phase === 'preparing') separationAngle = 0.05 + 0.10 * THREE.MathUtils.clamp(player.swing.elapsed / timing.preparation, 0, 1)
+  else if (phase === 'swinging') separationAngle = 0.14 - 0.22 * THREE.MathUtils.clamp(player.swing.elapsed / SWING_DURATION, 0, 1)
+  else if (phase === 'recovery') separationAngle = -0.08 + 0.12 * THREE.MathUtils.clamp((player.swing.elapsed - SWING_DURATION) / (recoveryDuration - SWING_DURATION), 0, 1)
+  const shoulderSeparation = turn * 0.2 + postureSide * separationAngle
   rig.body.rotation.y = 0
   rig.hips.rotation.y = THREE.MathUtils.lerp(rig.hips.rotation.y, hipYaw, blend)
   rig.hips.position.y = 0.94 - (player.body.phase === 'airborne' ? 0 : 0.055) + Math.sin(rig.stride * 2) * rig.pace * 0.014
   // 肩带角度 = 髋的实际朝向 + 肩髋分离角。
-  const chestYaw = THREE.MathUtils.clamp(hipYaw + shoulderSeparation, -1.24, 1.24)
+  const chestYaw = THREE.MathUtils.clamp(hipYaw + shoulderSeparation, -1.42, 1.42)
   rig.chest.rotation.y = THREE.MathUtils.lerp(rig.chest.rotation.y, chestYaw, blend)
   rig.head.rotation.y = -rig.chest.rotation.y * 0.75
   const visualPos: Vec3 = [player.pos[0], player.pos[1] - crouch, player.pos[2]]

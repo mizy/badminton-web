@@ -7,7 +7,7 @@ import type { TacticalDecision } from '../ai/types'
 import type { RhythmState } from './rhythm'
 
 export type Gait = 'idle' | 'walk' | 'sprint'
-export type Footwork = 'ready' | 'start' | 'chasse' | 'cross' | 'lunge' | 'retreat' | 'recover'
+export type Footwork = 'ready' | 'start' | 'chasse' | 'cross' | 'malay' | 'lunge' | 'retreat' | 'recover'
 export type Loadout = 'balanced' | 'power' | 'control'
 
 export interface MovementState {
@@ -49,7 +49,8 @@ export interface SwingState {
 
 export interface BodyState {
   phase: 'grounded' | 'loading' | 'airborne' | 'landing'
-  action: 'jump' | 'scissor' | null
+  /** scissor 保留给旧回放与故事，新的 Q / 长按动作使用中国跳。 */
+  action: 'jump' | 'scissor' | 'china_jump' | null
   elapsed: number
   verticalVelocity: number
 }

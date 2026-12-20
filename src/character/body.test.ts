@@ -14,6 +14,16 @@ function simulate(action: 'jump' | 'scissor', fps: number) {
   return { player, peak }
 }
 
+function simulateChinaJump(fps: number) {
+  let player = beginBodyAction(createPlayer(0), 'china_jump')
+  let peak = 0
+  for (let i = 0; i < fps * 2; i++) {
+    player = advanceBody(player, 1 / fps)
+    peak = Math.max(peak, player.pos[1])
+  }
+  return { player, peak }
+}
+
 describe('composable body actions', () => {
   it('loads, rises, falls, lands and recovers without a second airborne jump', () => {
     let player = beginBodyAction(createPlayer(0), 'jump')
@@ -34,6 +44,16 @@ describe('composable body actions', () => {
     expect(simulate('scissor', 120).peak).toBeLessThan(simulate('jump', 120).peak)
     const away = advanceBody(beginBodyAction(createPlayer(1), 'scissor'), 0.12)
     expect(away.movement.currentVel.x).toBeLessThan(0)
+  })
+  it('models China jump as a quick loading scissor takeoff with lateral follow-through', () => {
+    const loading = beginBodyAction(createPlayer(0), 'china_jump')
+    expect(loading.body.phase).toBe('loading')
+    const airborne = advanceBody(loading, 0.08)
+    expect(airborne.body.phase).toBe('airborne')
+    expect(airborne.movement.currentVel.x).toBeGreaterThan(1.8)
+    expect(simulateChinaJump(120).peak).toBeGreaterThan(simulate('scissor', 120).peak)
+    expect(simulateChinaJump(120).peak).toBeLessThan(simulate('jump', 120).peak)
+    expect(simulateChinaJump(120).player.body.phase).toBe('grounded')
   })
   it('does not allow exhausted or recovering players to jump repeatedly', () => {
     const tired = { ...createPlayer(0), stamina: 2 }

@@ -40,7 +40,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'JUMP':
     case 'SCISSOR_STEP':
       if (state.phase !== 'playing') return state
-      return updatePlayer(state, action.playerIndex, p => beginBodyAction(p, action.type === 'JUMP' ? 'jump' : 'scissor'))
+      return updatePlayer(state, action.playerIndex, p => beginBodyAction(p, action.type === 'JUMP' ? 'jump' : 'china_jump'))
     case 'SWING_START': {
       if (state.phase !== 'playing' && state.phase !== 'idle') return state
       const selected = updatePlayer(state, action.playerIndex, p => {

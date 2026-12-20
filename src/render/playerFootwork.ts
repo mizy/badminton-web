@@ -82,12 +82,16 @@ function plantOffsets(player: PlayerState, direction: THREE.Vector3): [THREE.Vec
   const outer = depth === 'front'
     ? new THREE.Vector3(lateral * 0.24, 0, 0.48)
     : depth === 'back'
-      ? new THREE.Vector3(lateral * 0.38, 0, -0.38)
+      ? player.movement.footwork === 'malay'
+        ? new THREE.Vector3(lateral * 0.48, 0, -0.46)
+        : new THREE.Vector3(lateral * 0.38, 0, -0.38)
       : new THREE.Vector3(lateral * 0.36, 0, 0.02)
   const inner = depth === 'front'
     ? new THREE.Vector3(-lateral * 0.50, 0, -0.60)
     : depth === 'back'
-      ? new THREE.Vector3(-lateral * 0.12, 0, -0.16)
+      ? player.movement.footwork === 'malay'
+        ? new THREE.Vector3(-lateral * 0.28, 0, -0.08)
+        : new THREE.Vector3(-lateral * 0.12, 0, -0.16)
       : new THREE.Vector3(-lateral * 0.15, 0, -0.02)
 
   // local x < 0 is the right foot. The outer foot leads to every corner.
@@ -98,7 +102,7 @@ function footTargetRotation(base: THREE.Quaternion, direction: THREE.Vector3, pl
   if (player.movement.footwork === 'ready' || player.movement.footwork === 'recover') return base.clone()
   const depth = footworkDepth(player, direction)
   const turn = Math.atan2(direction.x, direction.z)
-  const amount = depth === 'mid' ? 0.36 : 0.68
+  const amount = player.movement.footwork === 'malay' ? 0.82 : depth === 'mid' ? 0.36 : 0.68
   return base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(UP, turn * amount))
 }
 
@@ -350,7 +354,8 @@ function advanceFeet(rig: PlayerSkeleton, motion: FootworkMotion, player: Player
   reachable(index === 0 ? rig.rightLeg : rig.leftLeg, foot.to, travel)
   foot.offset.copy(foot.to).sub(rig.hips.getWorldPosition(new THREE.Vector3())).sub(travel)
   foot.offset.y = 0
-  foot.lift = player.movement.footwork === 'cross' ? 0.20 : player.movement.footwork === 'chasse' ? 0.13 : 0.16
+  foot.lift = player.movement.footwork === 'malay' ? 0.22
+    : player.movement.footwork === 'cross' ? 0.20 : player.movement.footwork === 'chasse' ? 0.13 : 0.16
   // Leave the floor on the same frame that the horizontal step starts. A
   // grounded first frame makes a support foot appear to slide when the player
   // releases or reverses movement between render samples.
@@ -364,7 +369,7 @@ function airborneFeet(rig: PlayerSkeleton, motion: FootworkMotion, player: Playe
   const tuck = Math.sin(Math.PI * THREE.MathUtils.clamp(player.body.elapsed / 0.65, 0, 1))
   for (const [i, chain] of [rig.rightLeg, rig.leftLeg].entries()) {
     const sign = i === 0 ? 1 : -1
-    const z = player.body.action === 'scissor'
+    const z = player.body.action === 'scissor' || player.body.action === 'china_jump'
       ? Math.cos(Math.PI * Math.min(player.body.elapsed / 0.43, 1)) * 0.27 * sign : sign * 0.09
     const ankle = rig.hips.localToWorld(new THREE.Vector3(-sign * 0.14, 0, z))
     ankle.y = player.pos[1] + ANKLE_HEIGHT + 0.05 + 0.16 * tuck
