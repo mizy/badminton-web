@@ -3,6 +3,7 @@ import type { FootworkPoint } from '../character/footwork'
 import type { BodyState, Footwork, PlayerState, ShotAim } from '../character/types'
 import type { ShotDirection, ShotType } from '../character/shotSynthesis'
 import { RACKETS, SHOT_NAMES, SHOT_ORDER, charge01 } from '../character/stroke'
+import { rhythmLabel } from '../character/rhythm'
 import { getMatchPoint } from '../game/match'
 import { PERSONAS, getPersona, type PersonaId } from '../ai/personas'
 import { getLegalShots } from '../ai/tactical'
@@ -73,6 +74,12 @@ export function aimReadoutView(shot: ShotType, aim: ShotAim): string {
   const lateral = Math.abs(aim.lateral) < 0.02 ? '中路' : `${aim.lateral < 0 ? '左路' : '右路'} ${Math.round(Math.abs(aim.lateral) * 100)}%`
   const depth = aim.depth <= 0.02 ? '标准深度' : `深 ${Math.round(aim.depth * 100)}%`
   return `${SHOT_NAMES[shot]} · ${lateral} · ${depth}`
+}
+
+export function rhythmReadoutView(player: PlayerState | null | undefined): { grade: string; label: string; streak: number; score: number } {
+  const rhythm = player?.rhythm
+  if (!rhythm) return { grade: 'ready', label: '等待节拍', streak: 0, score: 0 }
+  return { grade: rhythm.grade, label: rhythmLabel(rhythm.grade), streak: rhythm.streak, score: rhythm.score }
 }
 
 /** 得分横幅文案（纯函数）：得分方与失分方口径和记分牌一致。 */
@@ -211,6 +218,11 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
         </div>
         <button type="button" class="play-touch-pause" data-touch="action" data-action="pause" aria-label="暂停比赛">暂停</button>
         <div class="play-touch-shoot">
+          <div class="play-touch-rhythm" data-ui="touch-rhythm" data-grade="ready">
+            <span data-ui="rhythm-label">节拍 · 等待节拍</span>
+            <i aria-hidden="true"><b data-ui="rhythm-meter"></b><em data-ui="rhythm-beat"></em></i>
+            <small data-ui="rhythm-streak">连续 0 拍</small>
+          </div>
           <div class="play-touch-charge" data-ui="touch-charge"></div>
           <span class="play-touch-readout" data-ui="touch-aim-readout" aria-hidden="true">按住拖动瞄准</span>
           <div class="play-touch-actions">
@@ -368,6 +380,11 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
   // 常用三键和展开三键共用输入适配器；只在 UI 层折叠不常用球路。
   // 三个触屏方向键和桌面 J/K/L 共用方向与蓄力语义。
   const touchAimReadout = ui('touch-aim-readout')
+  const touchRhythm = ui('touch-rhythm')
+  const rhythmLabelNode = ui('rhythm-label')
+  const rhythmMeter = ui('rhythm-meter')
+  const rhythmBeat = ui('rhythm-beat')
+  const rhythmStreak = ui('rhythm-streak')
   const touchShots = ui('touch-shots')
   const touchSlots = ['upper-center', 'upper-right', 'primary']
   const touchShotButtons = TOUCH_DIRECTIONS.map((direction, index) => {
@@ -729,11 +746,20 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
       const selected = String(direction === player?.swing.direction)
       if (button.dataset.selected !== selected) button.dataset.selected = selected
     }
-    const readoutActive = String(!!heldButton)
-    if (touchAimReadout.dataset.active !== readoutActive) touchAimReadout.dataset.active = readoutActive
+    const rhythm = rhythmReadoutView(player)
+    touchRhythm.dataset.grade = rhythm.grade
+    rhythmMeter.style.transform = 'scaleX(' + rhythm.score.toFixed(3) + ')'
+    const beatProgress = opportunity ? 1 - Math.min(1, Math.max(0, opportunity.time) / 0.8) : 0
+    rhythmBeat.style.transform = 'scaleX(' + beatProgress.toFixed(3) + ')'
+    text(rhythmLabelNode, '节拍 · ' + rhythm.label)
+    text(rhythmStreak, rhythm.streak > 0 ? '连续 ' + rhythm.streak + ' 拍' : '踩准节拍，质量更高')
+    const readoutActive = !!heldButton || player?.swing.phase === 'preparing' || queued
+    if (touchAimReadout.dataset.active !== String(readoutActive)) touchAimReadout.dataset.active = String(readoutActive)
     text(touchAimReadout, heldButton
-      ? `${DIRECTION_LABELS[heldButton.dataset.direction as ShotDirection]} · ${SHOT_NAMES[player?.selectedShot ?? 'CLEAR']} · 左右 / 远近`
-      : '按住方向键蓄力 · 拖动瞄准')
+      ? DIRECTION_LABELS[heldButton.dataset.direction as ShotDirection] + ' · ' + aimReadoutView(player?.selectedShot ?? 'CLEAR', player?.aim ?? { lateral: 0, depth: 0 })
+      : player?.swing.phase === 'preparing' || queued
+        ? aimReadoutView(player?.selectedShot ?? 'CLEAR', player?.aim ?? { lateral: 0, depth: 0 })
+        : '按住方向键蓄力 · 拖动瞄准')
     const point = pointMessage(state)
     // 触屏下状态行不得出现键盘字母：改成按得到的盘面说法（发球由 SERVE_BY_SHOT 决定，见 character/serve.ts）。
     text(statusTitle, state.phase === 'paused' ? (touch ? '已暂停 · 点「继续」回到场上' : '已暂停 · Esc 继续')

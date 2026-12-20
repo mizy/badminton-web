@@ -161,6 +161,7 @@ export function createTouchControlsAdapter(
   let jumpPointer: number | null = null
   let jumpTimer: ReturnType<typeof setTimeout> | null = null
   const actionPointers = new Set<number>()
+  const releaseTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
   const cleanups: Array<() => void> = []
 
   function emit(action: InputAction): void {
@@ -225,7 +226,26 @@ export function createTouchControlsAdapter(
       delete button.dataset.aiming
       delete button.dataset.lateral
       delete button.dataset.depth
+      button.style.removeProperty('--aim-x')
+      button.style.removeProperty('--aim-depth')
     }
+  }
+
+  function clearReleaseFlash(button: HTMLElement): void {
+    const timer = releaseTimers.get(button)
+    if (timer !== undefined) clearTimeout(timer)
+    releaseTimers.delete(button)
+    delete button.dataset.release
+  }
+
+  function flashRelease(button: HTMLElement): void {
+    clearReleaseFlash(button)
+    button.dataset.release = 'true'
+    const timer = setTimeout(() => {
+      delete button.dataset.release
+      releaseTimers.delete(button)
+    }, 180)
+    releaseTimers.set(button, timer)
   }
 
   function releaseAll(): void {
@@ -264,6 +284,8 @@ export function createTouchControlsAdapter(
     button.dataset.aiming = 'true'
     button.dataset.lateral = aim.lateral.toFixed(3)
     button.dataset.depth = aim.depth.toFixed(3)
+    button.style.setProperty('--aim-x', aim.lateral.toFixed(3))
+    button.style.setProperty('--aim-depth', aim.depth.toFixed(3))
   }
 
   /** 拖动中只改落点：方向已由按下的键定好（等待发球时不提交，松手才发出）。 */
@@ -290,6 +312,7 @@ export function createTouchControlsAdapter(
     shotAim = { lateral: 0, depth: 0 }
     shotStartedAt = performance.now()
     shotDeferred = isAwaitingServe()
+    clearReleaseFlash(button)
     capture(button, event.pointerId)
     reflectShot(button, shotAim)
     // 蓄力从按下这一刻开始（长按沿用按住时长定力量，短按走点按力量）；发球等待期按住不提交，见 onShotUp。
@@ -307,8 +330,10 @@ export function createTouchControlsAdapter(
     const deferred = shotDeferred
     const direction = shotDirection
     const aim = shotAim
+    const button = shotButton
     const tapped = performance.now() - shotStartedAt < TAP_RELEASE_MS
     resetShot()
+    if (button) flashRelease(button)
     if (deferred && direction) emit(swingStartAction(direction, aim))
     emit(swingReleaseAction(tapped))
   }
@@ -434,6 +459,11 @@ export function createTouchControlsAdapter(
       if (!connected) return
       connected = false
       releaseAll()
+      for (const [button, timer] of releaseTimers) {
+        clearTimeout(timer)
+        delete button.dataset.release
+      }
+      releaseTimers.clear()
       while (cleanups.length > 0) cleanups.pop()?.()
       listener = null
     },

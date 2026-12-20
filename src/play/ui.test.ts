@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerState } from '../character/types'
-import { TOUCH_DIRECTIONS, aimReadoutView, chargeView, pointBannerView } from './ui'
+import { TOUCH_DIRECTIONS, aimReadoutView, chargeView, pointBannerView, rhythmReadoutView } from './ui'
 
 describe('触屏击球方向', () => {
   it('只保留上挑 / 高远、下压、平抽三个方向', () => {
@@ -41,6 +41,13 @@ describe('力量条', () => {
   it('出拍后停在本次实际力量上，直到回位', () => {
     expect(chargeView(swing('swinging', 9, 0.62)).value).toBe(0.62)
     expect(chargeView(swing('recovery', 9, 0.62)).label).toBe('力量 62%')
+  })
+})
+
+describe('节奏读数', () => {
+  it('显示节奏等级和连续拍数', () => {
+    const player = { rhythm: { grade: 'perfect' as const, score: 1, streak: 3, offsetMs: 8 } } as PlayerState
+    expect(rhythmReadoutView(player)).toEqual({ grade: 'perfect', label: '完美节奏', streak: 3, score: 1 })
   })
 })
 

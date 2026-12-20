@@ -8,6 +8,7 @@ import {
   type Vec3,
 } from './racketKinematics'
 import { solveTargetedShot } from './shotTargeting'
+import { evaluateRhythm, rhythmMultiplier, type RhythmState } from './rhythm'
 
 export type ContactTiming = 'early' | 'perfect' | 'good' | 'late' | 'miss'
 export type ContactOutcome = 'hit' | 'miss'
@@ -28,6 +29,7 @@ export interface ContactInput {
   /** The caller may wait for better contact without calculating an outgoing flight. */
   minQuality?: number
   direction?: ShotDirection
+  rhythm?: RhythmState
 }
 
 export interface ContactResult {
@@ -115,6 +117,7 @@ export function evaluateContact(input: ContactInput): ContactResult {
   const contactError = distance3(shuttleCorkCenter, input.racket.stringCenter)
   const timing = classifyTiming(input.swingOffsetMs)
   const timingScore = timingToScore(timing, input.swingOffsetMs)
+  const rhythm = input.rhythm ?? evaluateRhythm(input.swingOffsetMs)
   const technique = resolveTechnique(input, shuttleCorkCenter)
   const profile = TECHNIQUES[technique]
   const idealPoint = idealContactPoint(input.playerPos, input.playerSide, technique)
@@ -122,13 +125,13 @@ export function evaluateContact(input: ContactInput): ContactResult {
     : 0.65 * clamp01(1 - (contactError - MAX_CONTACT_ERROR) / (MAX_PLAYABLE_CONTACT_ERROR - MAX_CONTACT_ERROR))
   const techniqueFit = computeTechniqueFit(input, technique, shuttleCorkCenter)
   const faceScore = computeFaceScore(input.racketFaceDeg, profile.faceDeg)
-  const quality = clamp01(timingScore * sweetSpot * techniqueFit * faceScore)
+  const quality = clamp01(timingScore * sweetSpot * techniqueFit * faceScore * rhythmMultiplier(rhythm))
   const target = resolveTarget(input, technique)
 
   if (!input.racket.reachable && !isPlayableRacketContact(input.racket, shuttleCorkCenter)) {
     return missResult(input, { contactError, idealPoint, shuttleCorkCenter, sweetSpot, target, technique, techniqueFit, timing, timingScore }, 'unreachable')
   }
-  if (timing === 'miss') {
+  if (timing === 'miss' || rhythm.grade === 'miss') {
     return missResult(input, { contactError, idealPoint, shuttleCorkCenter, sweetSpot, target, technique, techniqueFit, timing, timingScore }, 'timing')
   }
   if (contactError > MAX_PLAYABLE_CONTACT_ERROR) {

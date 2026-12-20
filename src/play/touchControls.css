@@ -425,3 +425,217 @@
     --play-touch-jump: 54px;
   }
 }
+
+/* Tactile touch pass. Controls use a real hardware-like stack of a plate,
+   raised cap, rim highlight and depressed state. The court remains visible
+   through the gaps between controls. */
+.play-ui[data-input="touch"] .play-touch-stick {
+  border: 2px solid rgb(224 241 255 / 26%);
+  background:
+    radial-gradient(circle at 50% 46%, rgb(255 255 255 / 5%) 0 42%, transparent 43%),
+    radial-gradient(circle, rgb(22 44 66 / 78%), rgb(4 15 29 / 84%));
+  box-shadow: 0 12px 28px rgb(0 0 0 / 34%), inset 0 2px 0 rgb(255 255 255 / 12%), inset 0 -10px 18px rgb(0 0 0 / 28%);
+  opacity: .88;
+}
+
+.play-ui[data-input="touch"] .play-touch-stick::before {
+  inset: 16%;
+  background:
+    linear-gradient(rgb(215 235 255 / 20%) 0 0) center / 100% 1px no-repeat,
+    linear-gradient(rgb(215 235 255 / 20%) 0 0) center / 1px 100% no-repeat;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 6%);
+}
+
+.play-ui[data-input="touch"] .play-touch-stick-knob {
+  width: 42%;
+  height: 42%;
+  border: 2px solid rgb(229 243 255 / 54%);
+  background:
+    radial-gradient(circle at 36% 27%, rgb(255 255 255 / 40%), transparent 22%),
+    radial-gradient(circle, rgb(89 118 146 / 72%), rgb(20 38 58 / 92%));
+  box-shadow: 0 7px 12px rgb(0 0 0 / 38%), inset 0 2px 0 rgb(255 255 255 / 16%), inset 0 -5px 8px rgb(0 0 0 / 30%);
+}
+
+.play-ui[data-input="touch"] .play-touch-stick[data-active="true"] .play-touch-stick-knob {
+  border-color: var(--play-home);
+  box-shadow: 0 0 18px rgb(98 228 255 / 42%), 0 7px 12px rgb(0 0 0 / 38%), inset 0 2px 0 rgb(255 255 255 / 18%);
+}
+
+.play-ui[data-input="touch"] .play-touch-shot,
+.play-ui[data-input="touch"] .play-touch-jump {
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--shot-accent, var(--play-home)) 62%, #d9ecff 38%);
+  background:
+    radial-gradient(circle at 35% 24%, rgb(255 255 255 / 17%), transparent 21%),
+    linear-gradient(150deg, rgb(28 67 81 / 96%), rgb(5 25 39 / 96%));
+  box-shadow:
+    0 10px 0 rgb(2 10 20 / 52%),
+    0 14px 24px rgb(0 0 0 / 34%),
+    inset 0 2px 0 rgb(255 255 255 / 18%),
+    inset 0 -9px 14px rgb(0 0 0 / 30%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+  isolation: isolate;
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 90ms ease, background 90ms ease;
+}
+
+.play-ui[data-input="touch"] .play-touch-shot::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: calc(50% + var(--aim-x, 0) * 25px - 9px);
+  top: calc(50% - var(--aim-depth, 0) * 16px - 9px);
+  width: 18px;
+  height: 18px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  box-shadow: 0 0 10px currentColor;
+  transition: left 90ms ease, top 90ms ease, opacity 90ms ease;
+}
+
+.play-ui[data-input="touch"] .play-touch-shot[data-aiming="true"]::before {
+  opacity: .9;
+}
+
+.play-ui[data-input="touch"] .play-touch-shot::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: -7px;
+  border: 2px solid var(--shot-accent, var(--play-home));
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.play-ui[data-input="touch"] .play-touch-shot[data-release="true"]::after {
+  animation: touch-key-release 180ms ease-out;
+}
+
+@keyframes touch-key-release {
+  0% { opacity: .95; transform: scale(.78); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+.play-ui[data-input="touch"] .play-touch-shot[data-aiming="true"],
+.play-ui[data-input="touch"] .play-touch-shot:active,
+.play-ui[data-input="touch"] .play-touch-jump[data-pressed="true"],
+.play-ui[data-input="touch"] .play-touch-jump:active {
+  transform: translateY(6px) scale(.94);
+  filter: brightness(1.25) saturate(1.18);
+  box-shadow:
+    0 4px 0 rgb(2 10 20 / 58%),
+    0 8px 18px rgb(0 0 0 / 38%),
+    0 0 24px color-mix(in srgb, var(--shot-accent, var(--play-home)) 55%, transparent),
+    inset 0 3px 8px rgb(0 0 0 / 36%);
+}
+
+.play-ui[data-input="touch"] .play-touch-shot[data-aiming="true"] {
+  color: var(--play-deep);
+  background:
+    radial-gradient(circle at 35% 24%, rgb(255 255 255 / 56%), transparent 21%),
+    linear-gradient(150deg, color-mix(in srgb, var(--shot-accent, var(--play-home)) 90%, white 10%), color-mix(in srgb, var(--shot-accent, var(--play-home)) 72%, #15374a 28%));
+  text-shadow: none;
+}
+
+.play-ui[data-input="touch"] .play-touch-shot[data-available="true"] {
+  animation: touch-key-ready 1.1s ease-in-out infinite;
+}
+
+@keyframes touch-key-ready {
+  50% { box-shadow: 0 10px 0 rgb(2 10 20 / 52%), 0 14px 24px rgb(0 0 0 / 34%), 0 0 18px color-mix(in srgb, var(--shot-accent, var(--play-home)) 36%, transparent), inset 0 2px 0 rgb(255 255 255 / 18%), inset 0 -9px 14px rgb(0 0 0 / 30%); }
+}
+
+.play-ui[data-input="touch"] .play-touch-jump {
+  border-color: rgb(212 245 138 / 78%);
+  background:
+    radial-gradient(circle at 35% 24%, rgb(255 255 255 / 18%), transparent 21%),
+    linear-gradient(150deg, rgb(52 90 64 / 96%), rgb(7 35 32 / 96%));
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm {
+  display: grid;
+  grid-template-columns: auto minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: calc(var(--play-touch-shot) * 3 + 16px);
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 1px solid rgb(205 232 255 / 20%);
+  border-radius: 9px;
+  color: var(--play-muted);
+  background: linear-gradient(145deg, rgb(10 30 46 / 90%), rgb(4 15 29 / 92%));
+  box-shadow: 0 8px 18px rgb(0 0 0 / 26%), inset 0 1px 0 rgb(255 255 255 / 10%);
+  font-size: 9px;
+  letter-spacing: .04em;
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm > span {
+  color: var(--play-home);
+  white-space: nowrap;
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm > i {
+  position: relative;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid rgb(205 232 255 / 24%);
+  border-radius: 99px;
+  background: rgb(0 0 0 / 28%);
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm > i b,
+.play-ui[data-input="touch"] .play-touch-rhythm > i em {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  width: 100%;
+  transform-origin: left center;
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm > i b {
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #6fd8ff, #d4f58a);
+  box-shadow: 0 0 8px rgb(212 245 138 / 72%);
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm > i em {
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 7px #fff;
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="perfect"] {
+  border-color: rgb(212 245 138 / 72%);
+  color: #eaffb6;
+  box-shadow: 0 0 18px rgb(212 245 138 / 24%), inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="early"],
+.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="late"] {
+  border-color: rgb(255 194 108 / 58%);
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="miss"] {
+  border-color: rgb(255 122 107 / 72%);
+  color: #ff9a8e;
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm small {
+  color: rgb(220 237 255 / 62%);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.play-ui[data-input="touch"] .play-touch-readout {
+  min-height: 24px;
+  border: 1px solid rgb(205 232 255 / 20%);
+  background: linear-gradient(145deg, rgb(10 30 46 / 90%), rgb(4 15 29 / 84%));
+  box-shadow: 0 6px 16px rgb(0 0 0 / 24%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  line-height: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-ui[data-input="touch"] .play-touch-shot[data-available="true"] { animation: none; }
+}

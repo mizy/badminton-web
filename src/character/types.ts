@@ -4,6 +4,7 @@ import type { ShotDirection, ShotType } from './shotSynthesis'
 import type { ServeType } from './serve'
 import type { RacketContactPose } from './racketKinematics'
 import type { TacticalDecision } from '../ai/types'
+import type { RhythmState } from './rhythm'
 
 export type Gait = 'idle' | 'walk' | 'sprint'
 export type Footwork = 'ready' | 'start' | 'chasse' | 'cross' | 'lunge' | 'retreat' | 'recover'
@@ -72,6 +73,7 @@ export interface PlayerState {
   contactPose: RacketContactPose | null
   feedback: string
   contactQuality: number
+  rhythm: RhythmState
   aiPlan: TacticalDecision | null
   aiPlanAt: number
 }

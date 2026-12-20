@@ -289,3 +289,62 @@ describe('touch stick pointer flow', () => {
     expect(events.at(-1)?.action).toEqual({ type: 'STOP_MOVE' })
   })
 })
+
+describe('touch shot pointer flow', () => {
+  let host: EventTarget
+  let doc: EventTarget & { hidden: boolean }
+  let button: EventTarget & { dataset: Record<string, string>; style: Record<string, unknown> }
+  let adapter: InputAdapter
+  let events: InputEvent[]
+
+  function pointer(type: string, x: number, y: number): void {
+    const event = Object.assign(new Event(type, { cancelable: true }), { pointerId: 4, clientX: x, clientY: y })
+    button.dispatchEvent(event)
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    host = new EventTarget()
+    doc = Object.assign(new EventTarget(), { hidden: false })
+    vi.stubGlobal('window', host)
+    vi.stubGlobal('document', doc)
+    const style: Record<string, unknown> = {}
+    style.setProperty = (key: string, value: string) => { style[key] = value }
+    style.removeProperty = (key: string) => { delete style[key] }
+    button = Object.assign(new EventTarget(), {
+      dataset: { direction: 'up' },
+      style,
+      closest: () => null,
+      getBoundingClientRect: () => ({ left: 100, top: 100, width: 68, height: 68 }),
+      setPointerCapture: vi.fn(),
+    })
+    const root = {
+      querySelector: () => null,
+      querySelectorAll: (selector: string) => selector === '[data-touch="shot"]' ? [button] : [],
+    } as unknown as HTMLElement
+    events = []
+    adapter = createTouchControlsAdapter(0, { root })
+    adapter.connect(event => events.push(event))
+  })
+
+  afterEach(() => {
+    adapter.disconnect()
+    vi.runOnlyPendingTimers()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('shows press, drag aim, and release feedback in order', () => {
+    pointer('pointerdown', 134, 134)
+    expect(button.dataset.aiming).toBe('true')
+    pointer('pointermove', 204, 76)
+    expect(Number(button.dataset.lateral)).toBeGreaterThan(0)
+    expect(Number(button.dataset.depth)).toBeGreaterThan(0)
+    pointer('pointerup', 204, 76)
+    expect(button.dataset.aiming).toBeUndefined()
+    expect(button.dataset.release).toBe('true')
+    expect(events.map(event => event.action.type)).toEqual(['SWING_START', 'SWING_SELECT', 'SWING_RELEASE'])
+    vi.advanceTimersByTime(180)
+    expect(button.dataset.release).toBeUndefined()
+  })
+})

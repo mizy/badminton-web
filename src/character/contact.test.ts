@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as targeting from './shotTargeting'
 import { evaluateContact, idealContactPoint, type ContactInput } from './contact'
+import { evaluateRhythm } from './rhythm'
 import {
   createReachableRacketPose,
   distance3,
@@ -51,6 +52,16 @@ describe('shot contact model', () => {
     expect(result.timing).toBe('miss')
     expect(result.reason).toBe('timing')
     expect(result.outgoingVel).toEqual(baseInput.shuttle.vel)
+  })
+
+  it('turns a missed rhythm into a miss and lowers a late-save quality', () => {
+    const late = evaluateContact({ ...baseInput, swingOffsetMs: 120, rhythm: evaluateRhythm(120) })
+    const missed = evaluateContact({ ...baseInput, swingOffsetMs: 280, rhythm: evaluateRhythm(280) })
+
+    expect(late.outcome).toBe('hit')
+    expect(late.quality).toBeLessThan(evaluateContact(baseInput).quality)
+    expect(missed.outcome).toBe('miss')
+    expect(missed.reason).toBe('timing')
   })
 
   it('changes launch attitude when the racket face opens or closes', () => {

@@ -145,7 +145,10 @@ describe('ordered rally events', () => {
     expect(lateEdge.lastHitter).toBe(0)
     expect(lateEdge.players[0]?.feedback).toContain('偏晚')
     expect(gameReducer(lateEdge, { type: 'TICK', dt: 1 / 120 }).rallyHits).toBe(1)
-    expect(gameReducer(makeState(0.345), { type: 'TICK', dt: 1 / 120 }).lastHitter).toBe(1)
+    const missed = gameReducer(makeState(0.345), { type: 'TICK', dt: 1 / 120 })
+    expect(missed.lastHitter).toBe(1)
+    expect(missed.players[0]?.rhythm.grade).toBe('miss')
+    expect(missed.players[0]?.feedback).toContain('节奏失误')
   })
 
   it('accepts a racket-edge contact just outside the strict arm sphere', () => {

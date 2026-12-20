@@ -2,6 +2,7 @@
 
 import type { PlayerState } from '../character/types'
 import { holdLimitFor } from '../character/stroke'
+import { createRhythmState } from '../character/rhythm'
 import type { RacketState } from '../physics/racket'
 
 export function createPlayer(side: 0 | 1): PlayerState {
@@ -40,6 +41,7 @@ export function createPlayer(side: 0 | 1): PlayerState {
     contactPose: null,
     feedback: '',
     contactQuality: 0,
+    rhythm: createRhythmState(),
     aiPlan: null,
     aiPlanAt: -1,
   }
