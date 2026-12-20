@@ -20,7 +20,9 @@ interface ModelLimb {
   source: Limb
 }
 
-const TORSO_CENTERING = 0.42
+// The skin torso is a visual anchor. Arm IK is allowed to reach from it, while
+// hand calibration must never translate the spine sideways over repeated shots.
+const TORSO_CENTERING = 1
 
 /** @entry Captures the skin's rest axes once; returns its per-frame pose consumer. */
 export function bindHumanoidModel(rig: PlayerSkeleton, model: THREE.Group, clips: THREE.AnimationClip[] = []): (player?: PlayerState, elapsed?: number, captureGrip?: PlayerState['grip']) => void {
@@ -179,7 +181,10 @@ export function bindHumanoidModel(rig: PlayerSkeleton, model: THREE.Group, clips
       const extension = wrist.clone().sub(rightArm.upper.node.getWorldPosition(new THREE.Vector3()))
       const distance = extension.length()
       const reach = rightArm.lengths[0] + rightArm.lengths[1] - 1e-6
-      if (distance > reach) {
+      // Only a real contact may advance the chest to make a compact skin reach
+      // the calibrated string point. Serve and ready poses must keep the spine
+      // centered even when their arm wind-up is wider than the bind pose.
+      if (player.contactPose && distance > reach) {
         chestPosition.addScaledVector(extension, (distance - reach) / distance)
         chest.node.position.copy(chest.node.parent!.worldToLocal(chestPosition.clone()))
         chest.node.updateWorldMatrix(false, true)

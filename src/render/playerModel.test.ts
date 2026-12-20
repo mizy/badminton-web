@@ -318,6 +318,27 @@ describe('glTF player binding', () => {
     expect(world(model.getObjectByName('racket-string-center')!).distanceTo(new THREE.Vector3(...point))).toBeLessThan(0.05)
   })
 
+  it.each([0, 1] as const)('does not translate the torso during a repeated serve sequence on side %s', async side => {
+    const rig = createPlayerSkeleton()
+    attachPlayerAppearance(rig, undefined, '', { labelScale: 0 })
+    const motion = createPlayerMotion(rig)
+    const { scene: model } = await animePlayer()
+    const updateModel = bindHumanoidModel(rig, model)
+    const bones = findHumanoidBones(model)
+    const player = createPlayer(side)
+    let maximumTilt = 0
+    for (let frame = 0; frame < 180; frame++) {
+      const elapsed = frame / 60
+      const serveElapsed = elapsed % 0.7
+      player.serve = { type: 'FOREHAND_HIGH', phase: serveElapsed < 0.34 ? 'serving' : 'recovery', elapsed: serveElapsed }
+      updatePlayerMotion(motion, player, elapsed)
+      updateModel(player, elapsed)
+      const torso = world(bones.head!).sub(world(bones.hips!))
+      maximumTilt = Math.max(maximumTilt, Math.atan2(Math.hypot(torso.x, torso.z), Math.max(0.001, torso.y)))
+    }
+    expect(maximumTilt).toBeLessThan(5 * Math.PI / 180)
+  })
+
   it('retargets the real Xbot skin, preserves bind lengths, and keeps equipment in metres', async () => {
     const rig = createPlayerSkeleton()
     attachPlayerAppearance(rig, undefined, '', { labelScale: 0 })
