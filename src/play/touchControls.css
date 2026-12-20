@@ -585,8 +585,7 @@
   background: rgb(0 0 0 / 28%);
 }
 
-.play-ui[data-input="touch"] .play-touch-rhythm > i b,
-.play-ui[data-input="touch"] .play-touch-rhythm > i em {
+.play-ui[data-input="touch"] .play-touch-rhythm > i b {
   position: absolute;
   inset: 0 auto 0 0;
   display: block;
@@ -600,24 +599,21 @@
   box-shadow: 0 0 8px rgb(212 245 138 / 72%);
 }
 
-.play-ui[data-input="touch"] .play-touch-rhythm > i em {
-  width: 2px;
-  background: #fff;
-  box-shadow: 0 0 7px #fff;
-}
-
-.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="perfect"] {
+.play-ui[data-input="touch"] .play-touch-rhythm[data-phase="in_step"] {
   border-color: rgb(212 245 138 / 72%);
   color: #eaffb6;
   box-shadow: 0 0 18px rgb(212 245 138 / 24%), inset 0 1px 0 rgb(255 255 255 / 12%);
 }
 
-.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="early"],
-.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="late"] {
+.play-ui[data-input="touch"] .play-touch-rhythm[data-phase="building"] {
+  border-color: rgb(111 216 255 / 58%);
+}
+
+.play-ui[data-input="touch"] .play-touch-rhythm[data-phase="rushed"] {
   border-color: rgb(255 194 108 / 58%);
 }
 
-.play-ui[data-input="touch"] .play-touch-rhythm[data-grade="miss"] {
+.play-ui[data-input="touch"] .play-touch-rhythm[data-phase="broken"] {
   border-color: rgb(255 122 107 / 72%);
   color: #ff9a8e;
 }

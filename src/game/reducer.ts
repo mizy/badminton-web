@@ -3,7 +3,7 @@ import { handleSetEnd, SHORT_SERVICE_LINE, SINGLES_HALF_WIDTH } from './match'
 import { createFullGameState, type GameMode, type GameState } from './types'
 import { processGameTick, type TickAIConfigs } from './tickService'
 import { beginSwing, charge01, releaseSwing, resolveDirectionalShot } from '../character/stroke'
-import { SERVE_BY_SHOT, solveServe } from '../character/serve'
+import { SERVE_BY_SHOT, SERVE_NAMES, solveServe } from '../character/serve'
 import { beginBodyAction } from '../character/body'
 import { createPlayer } from './playerFactory'
 import { resolveContactGrip } from '../character/contact'
@@ -158,8 +158,11 @@ function serveFrom(state: GameState, playerIndex: 0 | 1): GameState {
   }
   const origin: [number, number, number] = [player.pos[0] + forward * 0.35, 1.1, player.pos[2]]
   const { solution } = solveServe(player.serveSelection, origin, forward, serviceZ)
+  const players = state.players.map((p, index) => index === server && p
+    ? { ...p, feedback: `${SERVE_NAMES[p.serveSelection]} · 发球`, serve: { phase: 'serving' as const, elapsed: 0, type: p.serveSelection } }
+    : p) as GameState['players']
   return {
-    ...state, phase: 'playing', phaseTime: 0, currentPlayer: server,
+    ...state, players, phase: 'playing', phaseTime: 0, currentPlayer: server,
     shuttle: { pos: solution.launchPoint, vel: solution.outgoingVel, spin: [0, 8, 0] },
     lastHitter: server, lastHitAt: state.elapsed, rallyId: state.rallyId + 1, rallyHits: 0,
     serveInFlight: true, serviceCourtZ: -serviceZ, netTouched: false, lastPoint: null,

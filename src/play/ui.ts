@@ -76,10 +76,10 @@ export function aimReadoutView(shot: ShotType, aim: ShotAim): string {
   return `${SHOT_NAMES[shot]} · ${lateral} · ${depth}`
 }
 
-export function rhythmReadoutView(player: PlayerState | null | undefined): { grade: string; label: string; streak: number; score: number } {
+export function rhythmReadoutView(player: PlayerState | null | undefined): { phase: string; label: string; streak: number; score: number; cadence: number } {
   const rhythm = player?.rhythm
-  if (!rhythm) return { grade: 'ready', label: '等待节拍', streak: 0, score: 0 }
-  return { grade: rhythm.grade, label: rhythmLabel(rhythm.grade), streak: rhythm.streak, score: rhythm.score }
+  if (!rhythm) return { phase: 'idle', label: '待机', streak: 0, score: 0, cadence: 0 }
+  return { phase: rhythm.phase, label: rhythmLabel(rhythm.phase), streak: rhythm.streak, score: rhythm.score, cadence: rhythm.cadence }
 }
 
 /** 得分横幅文案（纯函数）：得分方与失分方口径和记分牌一致。 */
@@ -218,10 +218,10 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
         </div>
         <button type="button" class="play-touch-pause" data-touch="action" data-action="pause" aria-label="暂停比赛">暂停</button>
         <div class="play-touch-shoot">
-          <div class="play-touch-rhythm" data-ui="touch-rhythm" data-grade="ready">
-            <span data-ui="rhythm-label">节拍 · 等待节拍</span>
-            <i aria-hidden="true"><b data-ui="rhythm-meter"></b><em data-ui="rhythm-beat"></em></i>
-            <small data-ui="rhythm-streak">连续 0 拍</small>
+          <div class="play-touch-rhythm" data-ui="touch-rhythm" data-phase="idle">
+            <span data-ui="rhythm-label">脚步 · 待机</span>
+            <i aria-hidden="true"><b data-ui="rhythm-meter"></b></i>
+            <small data-ui="rhythm-streak">步频 0.0 · 连续 0 步</small>
           </div>
           <div class="play-touch-charge" data-ui="touch-charge"></div>
           <span class="play-touch-readout" data-ui="touch-aim-readout" aria-hidden="true">按住拖动瞄准</span>
@@ -383,7 +383,6 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
   const touchRhythm = ui('touch-rhythm')
   const rhythmLabelNode = ui('rhythm-label')
   const rhythmMeter = ui('rhythm-meter')
-  const rhythmBeat = ui('rhythm-beat')
   const rhythmStreak = ui('rhythm-streak')
   const touchShots = ui('touch-shots')
   const touchSlots = ['upper-center', 'upper-right', 'primary']
@@ -747,12 +746,10 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
       if (button.dataset.selected !== selected) button.dataset.selected = selected
     }
     const rhythm = rhythmReadoutView(player)
-    touchRhythm.dataset.grade = rhythm.grade
+    touchRhythm.dataset.phase = rhythm.phase
     rhythmMeter.style.transform = 'scaleX(' + rhythm.score.toFixed(3) + ')'
-    const beatProgress = opportunity ? 1 - Math.min(1, Math.max(0, opportunity.time) / 0.8) : 0
-    rhythmBeat.style.transform = 'scaleX(' + beatProgress.toFixed(3) + ')'
-    text(rhythmLabelNode, '节拍 · ' + rhythm.label)
-    text(rhythmStreak, rhythm.streak > 0 ? '连续 ' + rhythm.streak + ' 拍' : '踩准节拍，质量更高')
+    text(rhythmLabelNode, '脚步 · ' + rhythm.label)
+    text(rhythmStreak, rhythm.streak > 0 ? `步频 ${rhythm.cadence.toFixed(1)} · 连续 ${rhythm.streak} 步` : '跟上脚步，身体会更顺')
     const readoutActive = !!heldButton || player?.swing.phase === 'preparing' || queued
     if (touchAimReadout.dataset.active !== String(readoutActive)) touchAimReadout.dataset.active = String(readoutActive)
     text(touchAimReadout, heldButton

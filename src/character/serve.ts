@@ -1,6 +1,7 @@
 import type { ShotType } from './shotSynthesis'
 import { solveTargetedShot } from './shotTargeting'
 import type { Vec3 } from './racketKinematics'
+import type { PlayerState } from './types'
 
 export type ServeType = 'FOREHAND_HIGH' | 'FOREHAND_SHORT' | 'BACKHAND_SHORT' | 'BACKHAND_FLICK'
 
@@ -40,4 +41,12 @@ export function solveServe(serve: ServeType, origin: Vec3, forward: number, cour
     target: [forward * profile.depth, 0, -courtZ * profile.lateral],
   })
   return { solution, contactHeight: profile.contactHeight }
+}
+
+/** 发球已在逻辑层完成，动画状态继续保留到随挥结束。 */
+export function advanceServeMotion(player: PlayerState, dt: number): PlayerState {
+  if (player.serve.phase === 'ready') return player
+  const elapsed = player.serve.elapsed + Math.max(0, dt)
+  const phase = elapsed < 0.16 ? 'serving' : elapsed < 0.58 ? 'recovery' : 'ready'
+  return { ...player, serve: { ...player.serve, elapsed: phase === 'ready' ? 0 : elapsed, phase } }
 }

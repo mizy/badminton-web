@@ -8,7 +8,7 @@ import {
   type Vec3,
 } from './racketKinematics'
 import { solveTargetedShot } from './shotTargeting'
-import { evaluateRhythm, rhythmMultiplier, type RhythmState } from './rhythm'
+import { createRhythmState, rhythmMultiplier, type RhythmState } from './rhythm'
 
 export type ContactTiming = 'early' | 'perfect' | 'good' | 'late' | 'miss'
 export type ContactOutcome = 'hit' | 'miss'
@@ -117,7 +117,7 @@ export function evaluateContact(input: ContactInput): ContactResult {
   const contactError = distance3(shuttleCorkCenter, input.racket.stringCenter)
   const timing = classifyTiming(input.swingOffsetMs)
   const timingScore = timingToScore(timing, input.swingOffsetMs)
-  const rhythm = input.rhythm ?? evaluateRhythm(input.swingOffsetMs)
+  const rhythm = input.rhythm ?? createRhythmState()
   const technique = resolveTechnique(input, shuttleCorkCenter)
   const profile = TECHNIQUES[technique]
   const idealPoint = idealContactPoint(input.playerPos, input.playerSide, technique)
@@ -131,7 +131,7 @@ export function evaluateContact(input: ContactInput): ContactResult {
   if (!input.racket.reachable && !isPlayableRacketContact(input.racket, shuttleCorkCenter)) {
     return missResult(input, { contactError, idealPoint, shuttleCorkCenter, sweetSpot, target, technique, techniqueFit, timing, timingScore }, 'unreachable')
   }
-  if (timing === 'miss' || rhythm.grade === 'miss') {
+  if (timing === 'miss') {
     return missResult(input, { contactError, idealPoint, shuttleCorkCenter, sweetSpot, target, technique, techniqueFit, timing, timingScore }, 'timing')
   }
   if (contactError > MAX_PLAYABLE_CONTACT_ERROR) {

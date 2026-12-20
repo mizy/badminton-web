@@ -17,6 +17,9 @@ describe('serve selection and return', () => {
     expect(state.players[0]!.serveSelection).toBe(SERVE_BY_SHOT.SMASH)
     expect(state.shuttle).not.toBeNull()
     expect(state.shuttle!.vel[1]).toBeGreaterThan(0)
+    expect(state.players[0]!.serve.phase).toBe('serving')
+    const follow = gameReducer(state, { type: 'TICK', dt: 0.2 })
+    expect(follow.players[0]!.serve.phase).toBe('recovery')
   })
   it('keeps short serves inside the short-service rule', () => {
     let state = gameReducer(session(), { type: 'SWING_START', playerIndex: 0, shot: 'NET_DROP' })

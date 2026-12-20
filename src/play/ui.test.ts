@@ -45,9 +45,9 @@ describe('力量条', () => {
 })
 
 describe('节奏读数', () => {
-  it('显示节奏等级和连续拍数', () => {
-    const player = { rhythm: { grade: 'perfect' as const, score: 1, streak: 3, offsetMs: 8 } } as PlayerState
-    expect(rhythmReadoutView(player)).toEqual({ grade: 'perfect', label: '完美节奏', streak: 3, score: 1 })
+  it('显示脚步状态、步频和连续步数', () => {
+    const player = { rhythm: { phase: 'in_step' as const, score: 0.9, streak: 3, cadence: 2.4, steps: 5, stepClock: 0.1 } } as PlayerState
+    expect(rhythmReadoutView(player)).toEqual({ phase: 'in_step', label: '合拍', streak: 3, score: 0.9, cadence: 2.4 })
   })
 })
 

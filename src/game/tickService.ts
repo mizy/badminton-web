@@ -5,11 +5,12 @@ import type { PlayerState } from '../character/types'
 import { stepShuttlecock } from '../physics/shuttlecock'
 import { updateMovement } from '../character/movement'
 import { advanceBody, beginBodyAction } from '../character/body'
+import { advanceServeMotion } from '../character/serve'
 import { updateStamina } from './stamina'
 import { decideTactical, getLegalShots } from '../ai/tactical'
 import { checkPoint } from './match'
 import { evaluateContact, getTechniqueRacketFaceDeg, resolveContactGrip } from '../character/contact'
-import { evaluateRhythm } from '../character/rhythm'
+import { breakRhythm, updateFootworkRhythm } from '../character/rhythm'
 import { createReachableRacketPose, getShuttleCorkCenter } from '../character/racketKinematics'
 import { advanceSwing, beginSwing, canPlayShot, charge01, CONTACT_WINDOW_SECONDS, getShotTarget, isContactWindowOpen, releaseSwing, resolveDirectionalShot, RACKETS, SHOT_NAMES } from '../character/stroke'
 import { predictShotOpportunity } from '../character/interception'
@@ -39,7 +40,7 @@ export function processGameTick(state: GameState, dt: number, aiConfigs?: TickAI
       if (!p) return null
       const opportunity = assists[index]
       const input = p.movement.targetDir
-      let moving = advanceBody(p, step)
+      let moving = advanceServeMotion(advanceBody(p, step), step)
       if (opportunity && (p.swing.phase === 'queued' || p.swing.phase === 'preparing') && Math.hypot(input.x, input.z) < 0.1 && opportunity.distance <= 0.8) {
         const dx = opportunity.position[0] - p.pos[0]
         const dz = opportunity.position[2] - p.pos[2]
@@ -49,7 +50,10 @@ export function processGameTick(state: GameState, dt: number, aiConfigs?: TickAI
         moving = { ...moving, movement: { ...moving.movement, targetDir: dir } }
       }
       const moved = updateMovement(moving, step)
-      const advanced = advanceSwing(updateStamina({ ...moved, movement: { ...moved.movement, targetDir: input } }, step), step, next.controls[index] === 'human')
+      const rhythm = p.swing.phase === 'recovery' && p.feedback.includes('步法节奏断开')
+        ? p.rhythm : updateFootworkRhythm(p.rhythm, moved.movement, step, moved.body.phase)
+      const rhythmic = { ...moved, rhythm }
+      const advanced = advanceSwing(updateStamina({ ...rhythmic, movement: { ...rhythmic.movement, targetDir: input } }, step), step, next.controls[index] === 'human')
       const rhythmChecked = recordRhythmMiss(p, advanced)
       if (rhythmChecked.swing.direction && rhythmChecked.swing.phase === 'preparing' && next.shuttle && next.lastHitter !== index) {
         const cork = getShuttleCorkCenter(next.shuttle.pos, next.shuttle.vel)
@@ -157,7 +161,7 @@ function contactPlayers(state: GameState): GameState {
     // A low standing smash must land shorter to clear the net; jumps can drive deeper.
     if (technique === 'SMASH' && !player.swing.direction) target = [Math.sign(target[0]) * Math.min(Math.abs(target[0]), Math.max(1.7, (cork[1] - 1.9) * 6)), 0, target[2]]
     const swingOffsetMs = offset / spec.sweetSpot
-    const rhythm = evaluateRhythm(swingOffsetMs, player.rhythm.streak)
+    const rhythm = player.rhythm
     const result = evaluateContact({ intent: technique, playerPos: player.pos, playerSide: player.side,
       power: Math.min(1, (player.swing.direction ? player.swing.charge01 * (0.8 + readiness * 0.2)
         : 0.68 + readiness * 0.25 + player.swing.charge01 * 0.3) * fatigue * spec.power), racket, racketFaceDeg: face,
@@ -167,19 +171,21 @@ function contactPlayers(state: GameState): GameState {
     if (result.outcome !== 'hit') {
       // Geometry and the human CLEAR quality floor may ask the swing to wait
       // for the next sub-step. A rhythm miss consumes the swing immediately.
-      if (rhythm.grade !== 'miss') continue
+      if (rhythm.phase !== 'broken') continue
       const failedPlayers = [...nextState.players] as GameState['players']
       failedPlayers[i] = { ...player, rhythm, wantsToSwing: false,
-        feedback: `${SHOT_NAMES[technique]} · 节奏失误：挥拍时机错开`,
+        feedback: `${SHOT_NAMES[technique]} · 步法节奏断开：到位后再出拍`,
         swing: { ...player.swing, phase: 'recovery', elapsed: Math.max(player.swing.elapsed, CONTACT_WINDOW_SECONDS + 0.001) } }
       nextState = { ...nextState, players: failedPlayers }
       continue
     }
     const quality = result.quality * (0.7 + readiness * 0.3) * fatigue
-    const feedback = rhythm.grade === 'perfect' ? '完美节奏：甜区命中'
-      : rhythm.grade === 'good' ? '节奏到点：干净触球'
-      : rhythm.grade === 'early' ? '节奏偏早：球还没到最佳点'
-      : rhythm.grade === 'late' ? '节奏偏晚：出拍慢了半拍'
+    const feedback = rhythm.phase === 'in_step' ? '脚步合拍：身体连上了'
+      : rhythm.phase === 'building' ? result.timing === 'late' ? '脚步渐稳：击球偏晚，提前启动' : result.timing === 'early' ? '脚步渐稳：击球偏早，再等半拍' : '脚步渐稳：动作更顺了'
+      : rhythm.phase === 'rushed' ? '脚步抢了：身体还没跟上'
+      : rhythm.phase === 'broken' ? '步法乱了：到位后再出拍'
+      : result.timing === 'late' ? '击球偏晚：更早启动挥拍'
+      : result.timing === 'early' ? '击球偏早：等球进入拍前'
       : result.netClearance !== null && result.netClearance < 0 ? '下网风险：触球过低或位置太靠后'
       : result.targetError > 0.8 ? '回球偏短：到位、体力或力量不足'
       : offset < -65 ? '击球偏早：等球进入拍前'
@@ -212,8 +218,7 @@ function contactPlayers(state: GameState): GameState {
 
 function recordRhythmMiss(previous: PlayerState, next: PlayerState): PlayerState {
   if ((previous.swing.phase !== 'swinging' && previous.swing.phase !== 'recovery') || previous.contactPose || next.swing.elapsed <= CONTACT_WINDOW_SECONDS
-    || previous.feedback.includes('节奏失误')) return next
-  const rhythm = evaluateRhythm((next.swing.elapsed - 0.07) * 1000 / RACKETS[next.loadout].sweetSpot, previous.rhythm.streak)
-  if (rhythm.grade !== 'miss') return next
-  return { ...next, rhythm, wantsToSwing: false, feedback: `${SHOT_NAMES[next.swing.shot]} · 节奏失误：挥拍时机错开` }
+    || previous.feedback.includes('步法节奏断开')) return next
+  const rhythm = breakRhythm(previous.rhythm)
+  return { ...next, rhythm, wantsToSwing: false, feedback: `${SHOT_NAMES[next.swing.shot]} · 步法节奏断开：到位后再出拍` }
 }

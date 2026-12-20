@@ -36,6 +36,7 @@ export function createPlayer(side: 0 | 1): PlayerState {
     aim: { lateral: 0, depth: 0 },
     swing: { phase: 'ready', elapsed: 0, shot: 'CLEAR', direction: null, aim: { lateral: 0, depth: 0 }, target: null, slice: false, charge01: 0, holdLimit: holdLimitFor('balanced') },
     body: { phase: 'grounded', action: null, elapsed: 0, verticalVelocity: 0 },
+    serve: { phase: 'ready', elapsed: 0, type: 'FOREHAND_HIGH' },
     grip: 'forehand',
     loadout: 'balanced',
     contactPose: null,

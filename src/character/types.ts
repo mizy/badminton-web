@@ -54,6 +54,12 @@ export interface BodyState {
   verticalVelocity: number
 }
 
+export interface ServeMotionState {
+  phase: 'ready' | 'serving' | 'recovery'
+  elapsed: number
+  type: ServeType
+}
+
 export interface PlayerState {
   pos: [number, number, number]
   facing: number
@@ -68,6 +74,7 @@ export interface PlayerState {
   aim: ShotAim
   swing: SwingState
   body: BodyState
+  serve: ServeMotionState
   grip: 'forehand' | 'backhand'
   loadout: Loadout
   contactPose: RacketContactPose | null

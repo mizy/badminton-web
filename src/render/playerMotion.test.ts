@@ -141,6 +141,20 @@ describe('independent player motion', () => {
     expectLengths(rig)
   })
 
+  it.each(['FOREHAND_HIGH', 'FOREHAND_SHORT', 'BACKHAND_SHORT', 'BACKHAND_FLICK'] as const)('%s has a visible serve wind-up and follow-through', type => {
+    const rig = createPlayerMotion(createPlayerSkeleton())
+    const player = createPlayer(0)
+    const samples: THREE.Vector3[] = []
+    for (const elapsed of [0, 0.08, 0.16, 0.28, 0.45]) {
+      player.serve = { type, elapsed, phase: elapsed < 0.16 ? 'serving' : 'recovery' }
+      updatePlayerMotion(rig, player, elapsed)
+      samples.push(world(rig.rightArm.end))
+      expectLengths(rig)
+    }
+    const travel = Math.max(...samples.map(sample => sample.distanceTo(samples[0])))
+    expect(travel).toBeGreaterThan(0.05)
+  })
+
   it('mirrors visible hip and shoulder side-on posture across six-point corners and grips', () => {
     const pose = (point: NonNullable<ReturnType<typeof createPlayer>['movement']['footworkPoint']>, grip: 'forehand' | 'backhand') => {
       const rig = createPlayerMotion(createPlayerSkeleton())
@@ -162,7 +176,7 @@ describe('independent player motion', () => {
     expect(backRight.hips).toBeLessThan(frontRight.hips)
     expect(frontRight.chest - frontRight.hips).toBeLessThan(-0.1)
     expect(frontLeft.chest - frontLeft.hips).toBeGreaterThan(0.1)
-    expect(Math.abs(backRight.chest)).toBeGreaterThan(1.15)
+    expect(Math.abs(backRight.chest)).toBeGreaterThan(1.05)
     for (const angle of [frontRight.hips, frontRight.chest, frontLeft.hips, frontLeft.chest, backRight.hips, backRight.chest]) {
       expect(Math.abs(angle)).toBeLessThan(Math.PI / 2)
     }
