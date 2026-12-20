@@ -271,6 +271,53 @@ describe('glTF player binding', () => {
     expect(world(model.getObjectByName('racket-string-center')!).distanceTo(new THREE.Vector3(...point))).toBeLessThan(0.05)
   })
 
+  it.each([0, 1] as const)('keeps the torso centered during a moving contact on side %s', async side => {
+    const rig = createPlayerSkeleton()
+    attachPlayerAppearance(rig, undefined, '', { labelScale: 0 })
+    const motion = createPlayerMotion(rig)
+    const { scene: model } = await animePlayer()
+    const updateModel = bindHumanoidModel(rig, model)
+    const bones = findHumanoidBones(model)
+    const player = createPlayer(side)
+    const forward = side === 0 ? 1 : -1
+    player.movement.footwork = 'lunge'
+    player.movement.footworkPoint = side === 0 ? 'front-right' : 'front-left'
+    player.movement.currentVel = { x: forward * 4.5, z: forward * 2 }
+    player.swing = { ...player.swing, phase: 'recovery', elapsed: 0.22, shot: 'DRIVE' }
+    const point = idealContactPoint(player.pos, side, 'DRIVE')
+    player.contactPose = createReachableRacketPose({ desiredContact: point, playerPos: player.pos, playerSide: side, racketFaceDeg: 0 })
+    updatePlayerMotion(motion, player, 1 / 60)
+    updateModel(player, 1 / 60)
+    const torso = world(bones.head!).sub(world(bones.hips!))
+    const tilt = Math.atan2(Math.hypot(torso.x, torso.z), Math.max(0.001, torso.y))
+    expect(tilt).toBeLessThan(5 * Math.PI / 180)
+  })
+
+  it.each([0, 1] as const)('keeps the video skin torso centered during a moving contact on side %s', async side => {
+    const rig = createPlayerSkeleton()
+    attachPlayerAppearance(rig, undefined, '', { labelScale: 0 })
+    const motion = createPlayerMotion(rig)
+    const { scene: model } = await animePlayer()
+    const clips = JSON.parse(readFileSync(new URL('../../public/mocap/video-poses/clips.json', import.meta.url), 'utf8'))
+      .map((clip: Parameters<typeof THREE.AnimationClip.parse>[0]) => THREE.AnimationClip.parse(clip))
+    const updateModel = bindHumanoidModel(rig, model, clips)
+    const bones = findHumanoidBones(model)
+    const player = createPlayer(side)
+    const forward = side === 0 ? 1 : -1
+    player.movement.footwork = 'lunge'
+    player.movement.footworkPoint = side === 0 ? 'front-right' : 'front-left'
+    player.movement.currentVel = { x: forward * 4.5, z: forward * 2 }
+    player.swing = { ...player.swing, phase: 'recovery', elapsed: 0.22, shot: 'DRIVE' }
+    const point = idealContactPoint(player.pos, side, 'DRIVE')
+    player.contactPose = createReachableRacketPose({ desiredContact: point, playerPos: player.pos, playerSide: side, racketFaceDeg: 0 })
+    updatePlayerMotion(motion, player, 1 / 60)
+    updateModel(player, 1 / 60)
+    const torso = world(bones.head!).sub(world(bones.hips!))
+    const tilt = Math.atan2(Math.hypot(torso.x, torso.z), Math.max(0.001, torso.y))
+    expect(tilt).toBeLessThan(5 * Math.PI / 180)
+    expect(world(model.getObjectByName('racket-string-center')!).distanceTo(new THREE.Vector3(...point))).toBeLessThan(0.05)
+  })
+
   it('retargets the real Xbot skin, preserves bind lengths, and keeps equipment in metres', async () => {
     const rig = createPlayerSkeleton()
     attachPlayerAppearance(rig, undefined, '', { labelScale: 0 })

@@ -3,7 +3,7 @@ import type { FootworkPoint } from '../character/footwork'
 import type { BodyState, Footwork, PlayerState, ShotAim } from '../character/types'
 import type { ShotDirection, ShotType } from '../character/shotSynthesis'
 import { RACKETS, SHOT_NAMES, SHOT_ORDER, charge01 } from '../character/stroke'
-import { rhythmLabel } from '../character/rhythm'
+import { rhythmCue, rhythmLabel } from '../character/rhythm'
 import { getMatchPoint } from '../game/match'
 import { PERSONAS, getPersona, type PersonaId } from '../ai/personas'
 import { getLegalShots } from '../ai/tactical'
@@ -749,7 +749,8 @@ export function createPlayUI(callbacks: PlayCallbacks, options: PlayUIOptions = 
     touchRhythm.dataset.phase = rhythm.phase
     rhythmMeter.style.transform = 'scaleX(' + rhythm.score.toFixed(3) + ')'
     text(rhythmLabelNode, '脚步 · ' + rhythm.label)
-    text(rhythmStreak, rhythm.streak > 0 ? `步频 ${rhythm.cadence.toFixed(1)} · 连续 ${rhythm.streak} 步` : '跟上脚步，身体会更顺')
+    const rhythmDetail = player?.rhythm ? rhythmCue(player.rhythm) : ''
+    text(rhythmStreak, rhythmDetail || (rhythm.streak > 0 ? `步频 ${rhythm.cadence.toFixed(1)} · 连续 ${rhythm.streak} 步` : '跟上脚步，身体会更顺'))
     const readoutActive = !!heldButton || player?.swing.phase === 'preparing' || queued
     if (touchAimReadout.dataset.active !== String(readoutActive)) touchAimReadout.dataset.active = String(readoutActive)
     text(touchAimReadout, heldButton

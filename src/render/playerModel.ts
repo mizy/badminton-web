@@ -20,6 +20,8 @@ interface ModelLimb {
   source: Limb
 }
 
+const TORSO_CENTERING = 0.23
+
 /** @entry Captures the skin's rest axes once; returns its per-frame pose consumer. */
 export function bindHumanoidModel(rig: PlayerSkeleton, model: THREE.Group, clips: THREE.AnimationClip[] = []): (player?: PlayerState, elapsed?: number, captureGrip?: PlayerState['grip']) => void {
   const bones = findHumanoidBones(model)
@@ -101,6 +103,15 @@ export function bindHumanoidModel(rig: PlayerSkeleton, model: THREE.Group, clips
   }
   const animateLegs = createLegAnimation(rig, clips, legs)
   const animateVideo = createVideoAnimation(model, clips)
+  // Center the skin's chest after video poses too. Contact reach is corrected
+  // afterward without re-applying this offset, so the racket stays calibrated.
+  const torsoCentering = TORSO_CENTERING
+  const stabilizeTorsoPosition = (candidate: THREE.Vector3): THREE.Vector3 => {
+    const pelvis = hips.node.getWorldPosition(new THREE.Vector3())
+    candidate.x = THREE.MathUtils.lerp(candidate.x, pelvis.x, torsoCentering)
+    candidate.z = THREE.MathUtils.lerp(candidate.z, pelvis.z, torsoCentering)
+    return candidate
+  }
   return (player, elapsed, captureGrip) => {
     rig.group.updateWorldMatrix(true, true)
     const facing = rig.group.getWorldQuaternion(new THREE.Quaternion())
@@ -156,6 +167,7 @@ export function bindHumanoidModel(rig: PlayerSkeleton, model: THREE.Group, clips
       const chestPosition = chest.node.getWorldPosition(new THREE.Vector3())
         .add(rig.rightArm.root.getWorldPosition(new THREE.Vector3()))
         .sub(chest.node.localToWorld(shoulder.clone()))
+      stabilizeTorsoPosition(chestPosition)
       chest.node.position.copy(chest.node.parent!.worldToLocal(chestPosition.clone()))
       chest.node.updateWorldMatrix(false, true)
       const handRotation = rig.racket.getWorldQuaternion(new THREE.Quaternion())

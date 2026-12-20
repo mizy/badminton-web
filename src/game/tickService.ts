@@ -10,7 +10,7 @@ import { updateStamina } from './stamina'
 import { decideTactical, getLegalShots } from '../ai/tactical'
 import { checkPoint } from './match'
 import { evaluateContact, getTechniqueRacketFaceDeg, resolveContactGrip } from '../character/contact'
-import { breakRhythm, updateFootworkRhythm } from '../character/rhythm'
+import { breakRhythm, recordIncomingLanding, updateFootworkRhythm } from '../character/rhythm'
 import { createReachableRacketPose, getShuttleCorkCenter } from '../character/racketKinematics'
 import { advanceSwing, beginSwing, canPlayShot, charge01, CONTACT_WINDOW_SECONDS, getShotTarget, isContactWindowOpen, releaseSwing, resolveDirectionalShot, RACKETS, SHOT_NAMES } from '../character/stroke'
 import { predictShotOpportunity } from '../character/interception'
@@ -51,7 +51,7 @@ export function processGameTick(state: GameState, dt: number, aiConfigs?: TickAI
       }
       const moved = updateMovement(moving, step)
       const rhythm = p.swing.phase === 'recovery' && p.feedback.includes('步法节奏断开')
-        ? p.rhythm : updateFootworkRhythm(p.rhythm, moved.movement, step, moved.body.phase)
+        ? p.rhythm : updateFootworkRhythm(p.rhythm, moved.movement, step, moved.body.phase, { position: moved.pos, side: p.side })
       const rhythmic = { ...moved, rhythm }
       const advanced = advanceSwing(updateStamina({ ...rhythmic, movement: { ...rhythmic.movement, targetDir: input } }, step), step, next.controls[index] === 'human')
       const rhythmChecked = recordRhythmMiss(p, advanced)
@@ -180,7 +180,10 @@ function contactPlayers(state: GameState): GameState {
       continue
     }
     const quality = result.quality * (0.7 + readiness * 0.3) * fatigue
-    const feedback = rhythm.phase === 'in_step' ? '脚步合拍：身体连上了'
+    const feedback = rhythm.disruption === 'late_center' ? '回中慢：先制动再出拍'
+      : rhythm.disruption === 'rushed_center' ? '回中抢：留住中位再出拍'
+      : rhythm.disruption === 'repeat_landing' ? '重复落点：别冲过中位'
+      : rhythm.phase === 'in_step' ? '脚步合拍：身体连上了'
       : rhythm.phase === 'building' ? result.timing === 'late' ? '脚步渐稳：击球偏晚，提前启动' : result.timing === 'early' ? '脚步渐稳：击球偏早，再等半拍' : '脚步渐稳：动作更顺了'
       : rhythm.phase === 'rushed' ? '脚步抢了：身体还没跟上'
       : rhythm.phase === 'broken' ? '步法乱了：到位后再出拍'
@@ -206,6 +209,10 @@ function contactPlayers(state: GameState): GameState {
     }
     const players = [...nextState.players] as GameState['players']
     players[i] = contacted
+    const receiverIndex = i === 0 ? 1 : 0
+    const receiver = players[receiverIndex]
+    // 记录实际解算出的落点，让接球方感知连续重复的调动，而不是等待抽象节拍。
+    if (receiver) players[receiverIndex] = { ...receiver, rhythm: recordIncomingLanding(receiver.rhythm, result.landingPoint) }
     return {
       ...nextState, players, shuttle: { pos: result.launchPoint, vel: result.outgoingVel, spin: result.outgoingSpin },
       lastHitter: i, lastHitAt: nextState.elapsed, rallyHits: nextState.rallyHits + 1, serveInFlight: false,
